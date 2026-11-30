@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useInView, animate, type Variants } from 'motion/react';
 import {
   Users, LayoutDashboard, Workflow, TrendingUp, Building2, Armchair,
-  MessageCircleQuestion, Lightbulb, Hourglass, BadgeCheck, ShieldCheck, Sparkles,
+  MessageCircleQuestion, Lightbulb, Hourglass, BadgeCheck, ShieldCheck, Sparkles, PlayCircle, Quote,
 } from 'lucide-react';
 
 // "The Crown Money System – How It Works": client-facing explainer shown
@@ -190,6 +190,35 @@ const Tab_CrownSystem: React.FC = () => (
         <p className="text-sm leading-relaxed text-[#250B40]">
           <strong>Performance guarantee:</strong> If you don't pay more off your home loan with us in the first 12 months than what you're already doing by yourself, we refund our implementation fee in full.
         </p>
+      </div>
+    </motion.section>
+
+    {/* Client testimonials (from the Proof Pack video) */}
+    <motion.section initial="hidden" animate="show" custom={12} variants={fadeUp}
+      className="overflow-hidden rounded-2xl bg-[#250B40] shadow-lg print:hidden">
+      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="relative flex flex-col justify-center px-6 py-6 text-white">
+          <Quote className="pointer-events-none absolute right-5 top-5 h-12 w-12 text-white/10" />
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C99BDA]">Real Crown Money clients</p>
+          <h3 className="mt-2 text-2xl sm:text-3xl font-black leading-tight">Hear it from families like yours</h3>
+          <p className="mt-3 text-sm leading-relaxed text-white/85">
+            Different families, different goals. Here's what happened when they started the Crown Money System.
+          </p>
+          <p className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#C99BDA]">
+            <PlayCircle className="h-4 w-4" /> 1 min 43 sec
+          </p>
+        </div>
+        <div className="bg-black">
+          <video
+            className="block h-full w-full"
+            src="/videos/client-testimonials.mp4"
+            poster="/videos/client-testimonials-poster.jpg"
+            controls
+            playsInline
+            preload="metadata"
+            aria-label="Crown Money client testimonials video"
+          />
+        </div>
       </div>
     </motion.section>
   </div>
