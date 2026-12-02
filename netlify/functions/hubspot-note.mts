@@ -94,6 +94,10 @@ export default async (req: Request) => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !p?.assessment || JSON.stringify(p).length > 250_000) {
     return Response.json({ error: "Invalid request." }, { status: 400 });
   }
+  // Only the current app sends the branded report; an old browser tab must refresh first.
+  if (!p.report || typeof p.report !== "object") {
+    return Response.json({ error: "This calculator tab is out of date. Please refresh the page (your work is kept) and click Upload Record again." }, { status: 409 });
+  }
   if (p.override && (typeof p.override.reason !== "string" || p.override.reason.trim().length < 10)) {
     return Response.json({ error: "A reason is required when the verdict is changed." }, { status: 400 });
   }

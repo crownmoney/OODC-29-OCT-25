@@ -27,6 +27,7 @@ import { buildZapierFields } from './services/zapierFields';
 import { buildScenarioInfo } from './services/scenarioInfo';
 import { buildDealWrite, buildMappingNoteRows } from './services/hubspotMap';
 import { buildUploadReport } from './services/hubspotNote';
+import { isOutdated } from './services/appVersion';
 import { assessDnq } from './services/dnq';
 import HubSpotImport from './components/HubSpotImport';
 import MappingCheck from './components/MappingCheck';
@@ -395,6 +396,14 @@ const App: React.FC = () => {
   const [isAICommandOpen, setIsAICommandOpen] = useState(false);
   const [isHubSpotImportOpen, setIsHubSpotImportOpen] = useState(false);
   const [isMappingOpen, setIsMappingOpen] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  useEffect(() => {
+    const check = () => { isOutdated().then(o => o && setUpdateAvailable(true)); };
+    const t = window.setInterval(check, 10 * 60 * 1000);
+    window.addEventListener('focus', check);
+    check();
+    return () => { window.clearInterval(t); window.removeEventListener('focus', check); };
+  }, []);
   const [infoToast, setInfoToast] = useState('');
   const [warningToast, setWarningToast] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -553,9 +562,16 @@ const App: React.FC = () => {
     }
   };
   
-  const handleOpenZapierUploadModal = () => {
+  const handleOpenZapierUploadModal = async () => {
     if (!appState.clientEmail || appState.clientEmail.trim() === '') {
       alert("Please enter a client email address on the 'Summary' tab before uploading a record.");
+      return;
+    }
+    // An old browser tab would upload the old note format: refresh first (work is saved in the browser).
+    if (await isOutdated()) {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(appState));
+      alert('The calculator has been updated. It will now refresh to the latest version — your work is kept. Then click Upload Record again.');
+      window.location.reload();
       return;
     }
     setZapierPasswordError('');
@@ -740,6 +756,13 @@ const App: React.FC = () => {
       <Sidebar appState={appState} setAppState={setAppState} onLoadScenario={handleLoadFromSidebar} />
       
       <div className="flex-1 p-4 sm:p-8 transition-all duration-300">
+        {updateAvailable && (
+          <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden">
+            <span><strong>The calculator has been updated.</strong> Refresh to use the latest version. Your work is kept.</span>
+            <button onClick={() => { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(appState)); window.location.reload(); }}
+              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white">Refresh now</button>
+          </div>
+        )}
         <style>{`
         @media print {
             body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
