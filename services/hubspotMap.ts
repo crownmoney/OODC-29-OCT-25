@@ -1,6 +1,6 @@
 import { AppState, Frequency } from '../types';
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
-import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome } from './sampleData';
+import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome, realProperties } from './sampleData';
 
 // ONE place that says which HubSpot DEAL property each calculator field is
 // fetched from AND written back to on Upload Record. Used by the (i) info
@@ -185,7 +185,7 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   extra('Other debts to consolidate', (s.otherDebts || []).length);
   extra('Future income / expense changes', (s.futureChanges || []).length);
   extra('Future one-off amounts', (s.futureLumpSums || []).length);
-  extra('Investment properties', (s.investmentProperties || []).length);
+  extra('Investment properties', realProperties(s.investmentProperties).length);
   return rows;
 };
 

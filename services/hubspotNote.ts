@@ -1,4 +1,5 @@
 import { AppState, Frequency } from '../types';
+import { realProperties } from './sampleData';
 import { getMonthlyAmount } from '../hooks/useMortgageCalculations';
 import { HOUSEHOLD_LABELS, getBenchmarkResult } from '../data/householdBenchmarks';
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
@@ -176,7 +177,7 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): Upl
   ] });
 
   // --- Investment properties -----------------------------------------------------------------
-  const props = s.investmentProperties || [];
+  const props = realProperties(s.investmentProperties);
   if (props.length) sections.push({ title: 'Investment properties', subs: props.map(p => ({
     title: p.name || p.address || 'Property',
     rows: [

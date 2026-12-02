@@ -1,4 +1,5 @@
 import { AppState, Frequency } from '../types';
+import { realProperties } from './sampleData';
 import { EXPENSE_PROPS, INCOME_PROPS, INSURANCE_PROPS } from './hubspotMap';
 
 // Plain-text summary for the HubSpot deal property "OODC Latest Scenario Info"
@@ -47,7 +48,7 @@ export const buildScenarioInfo = (s: AppState): string => {
     .filter(i => i.amount !== null && !(i.key in INSURANCE_PROPS))
     .map(i => `${i.name}: ${money(i.amount)} a ${per[i.frequency] ?? i.frequency}`));
 
-  section('INVESTMENT PROPERTIES', (s.investmentProperties || []).map(p => {
+  section('INVESTMENT PROPERTIES', realProperties(s.investmentProperties).map(p => {
     const value = p.propertyValue ?? p.value ?? 0;
     return `${p.name || p.address || 'Property'}${p.isFuture ? ` (future purchase${p.purchaseDate ? ` ${auDate(p.purchaseDate)}` : ''})` : ''}: value ${money(value)}, loan ${money(p.loanAmount)} at ${p.interestRate}%, rent ${money(p.rentalIncome)} a ${per[p.rentalIncomeFrequency] ?? p.rentalIncomeFrequency}`;
   }));
