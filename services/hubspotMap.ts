@@ -8,6 +8,9 @@ import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome, realProperti
 // To fix a mapping, change it here.
 
 /** amount property, its frequency dropdown, and (if there's no dropdown) the period HubSpot expects. */
+export const MAP_GROUPS = ['Client & current loan', 'Income', 'Expenses', 'Car & insurance', 'Other debts to consolidate', 'Future changes', 'Investment properties', 'Every upload'] as const;
+export type MapGroup = typeof MAP_GROUPS[number];
+
 export interface PropPair { amount: string; freq?: string; unit?: Frequency }
 export interface MapRow {
   key: string;
@@ -20,6 +23,12 @@ export interface MapRow {
   write: Record<string, string>;
   /** Why nothing is written, when that isn't simply "no value". */
   skip?: string;
+  /** Section on the Check mapping screen (set at the end of buildMapRows). */
+  group?: MapGroup;
+  /** Sub-heading inside a section, e.g. "Debt 1 · Credit card". */
+  item?: string;
+  /** HubSpot property this will use once it exists (from the new-properties list). */
+  suggested?: string;
   note?: string;
 }
 
@@ -252,18 +261,83 @@ export const buildMapRows = (s: AppState): MapRow[] => {
       write: p && i.amount !== null ? pairWrite(p, i.amount, i.frequency) : {}, skip: p && i.amount === null ? 'not sent (not entered)' : undefined, note: p ? undefined : NOT_MAPPED });
   }
 
-  // Everything without a property of its own
-  const extra = (label: string, count: number) => count && rows.push({ key: `extra:${label}`, section: 'Other', label, value: `${count} item${count > 1 ? 's' : ''}`, props: null, write: {}, note: NOT_MAPPED });
-  extra('Other debts to consolidate', (s.otherDebts || []).length);
-  extra('Future income / expense changes', (s.futureChanges || []).length);
-  extra('Future one-off amounts', (s.futureLumpSums || []).length);
-  extra('Investment properties', realProperties(s.investmentProperties).length);
+  // --- Debts, future changes and investment properties ---------------------
+  // No HubSpot properties yet: listed field by field with the property each
+  // will use once created; until then they go into OODC Latest Scenario Info.
+  const SCEN = 'goes into OODC Latest Scenario Info + note';
+  const PENDING = 'No HubSpot property yet. Until it exists this goes into OODC Latest Scenario Info and the deal note.';
+  const date = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10).split('-').reverse().join('/') : d || '—');
+  const detail = (group: MapGroup, item: string, key: string, label: string, value: string, suggested: string | null) =>
+    rows.push({ key, section: group, group, item, label, value, props: null, write: {}, skip: suggested ? SCEN : 'goes into OODC Latest Scenario Info + note (no slot left)',
+      suggested: suggested ?? undefined, note: suggested ? PENDING : 'More items than suggested HubSpot slots; this one stays in OODC Latest Scenario Info.' });
+  const none = (group: MapGroup, text: string) => rows.push({ key: `none:${group}`, section: group, group, label: 'None entered', value: '—', props: null, write: {}, skip: '—', note: text });
+
+  const debts = (s.otherDebts || []).filter(d => d.amount || d.name);
+  debts.forEach((d, i) => {
+    const n = i + 1, slot = n <= 3, g: MapGroup = 'Other debts to consolidate', item = `Debt ${n} · ${d.name || 'Unnamed'}`, k = `debt:${d.id}:`;
+    detail(g, item, k + 'name', 'Name', d.name || '—', slot ? `Other Debt ${n} Name` : null);
+    detail(g, item, k + 'amount', 'Amount owing', money(d.amount), slot ? `Other Debt ${n} Amount Owing` : null);
+    detail(g, item, k + 'rate', 'Interest rate', `${d.interestRate}%`, slot ? `Other Debt ${n} Interest Rate` : null);
+    detail(g, item, k + 'rep', 'Repayment', `${money(d.repayment)} ${PER[d.frequency] ?? ''}`, slot ? `Other Debt ${n} Repayment + Repayment Frequency` : null);
+    detail(g, item, k + 'term', 'Years left', d.remainingTerm ? String(d.remainingTerm) : '—', slot ? `Other Debt ${n} Years Left` : null);
+  });
+  if (!debts.length) none('Other debts to consolidate', 'Each debt will map to Other Debt 1–3: Name, Amount Owing, Interest Rate, Repayment + Frequency, Years Left.');
+
+  const changes = (s.futureChanges || []).filter(c => c.changeAmount);
+  changes.forEach((c, i) => {
+    const n = i + 1, slot = n <= 3, g: MapGroup = 'Future changes', item = `Change ${n} · ${c.description || c.name || 'Unnamed'}`, k = `chg:${c.id}:`;
+    detail(g, item, k + 'desc', 'Description', c.description || c.name || '—', slot ? `Future Change ${n} Description` : null);
+    detail(g, item, k + 'type', 'Type', c.type === 'income' ? 'Income' : 'Expense', slot ? `Future Change ${n} Type` : null);
+    detail(g, item, k + 'amt', 'Amount', `${c.changeAmount >= 0 ? '+' : '−'}${money(Math.abs(c.changeAmount))} ${PER[c.frequency] ?? 'a month'}`, slot ? `Future Change ${n} Amount + Frequency` : null);
+    detail(g, item, k + 'start', 'Start date', date(c.startDate), slot ? `Future Change ${n} Start Date` : null);
+    detail(g, item, k + 'end', 'End date', c.isPermanent ? 'Ongoing' : date(c.endDate), slot ? `Future Change ${n} End Date` : null);
+  });
+  const lumps = (s.futureLumpSums || []).filter(x => x.amount);
+  lumps.forEach((x, i) => {
+    const n = i + 1, slot = n <= 2, g: MapGroup = 'Future changes', item = `One-off ${n} · ${x.description || x.name || 'Unnamed'}`, k = `lump:${x.id}:`;
+    detail(g, item, k + 'desc', 'Description', x.description || x.name || '—', slot ? `Future Lump Sum ${n} Description` : null);
+    detail(g, item, k + 'type', 'In / out', x.type === 'income' ? 'In' : 'Out', slot ? `Future Lump Sum ${n} Type` : null);
+    detail(g, item, k + 'amt', 'Amount', money(Math.abs(x.amount)), slot ? `Future Lump Sum ${n} Amount` : null);
+    detail(g, item, k + 'date', 'Date', date(x.date), slot ? `Future Lump Sum ${n} Date` : null);
+  });
+  if (!changes.length && !lumps.length) none('Future changes', 'Income/expense changes will map to Future Change 1–3 (Description, Type, Amount + Frequency, Start/End Date); one-off amounts to Future Lump Sum 1–2.');
+
+  const allProps = s.investmentProperties || [];
+  const realIps = realProperties(allProps);
+  realIps.forEach((p, i) => {
+    const n = i + 1, slot = n <= 2, g: MapGroup = 'Investment properties', item = `Property ${n} · ${p.address || p.name || 'Unnamed'}`, k = `ip:${p.id}:`;
+    const sug = (f: string) => (slot ? `Investment Property ${n} ${f}` : null);
+    const yearly = (p.expenses || []).reduce((t, e) => t + e.amount * TO_MONTHLY[e.frequency] * 12, 0);
+    detail(g, item, k + 'addr', 'Address', p.address || p.name || '—', sug('Address'));
+    detail(g, item, k + 'future', 'Future purchase', p.isFuture ? `Yes, ${date(p.purchaseDate)}` : 'No', sug('Future Purchase + Purchase Date'));
+    detail(g, item, k + 'value', 'Property value', money(p.propertyValue ?? p.value ?? 0), sug('Value'));
+    detail(g, item, k + 'loan', 'Loan amount', money(p.loanAmount), sug('Loan Amount'));
+    detail(g, item, k + 'offset', 'Offset balance', money(p.offsetBalance ?? 0), sug('Offset Balance'));
+    detail(g, item, k + 'rate', 'Interest rate (bank)', `${p.interestRate}%`, sug('Interest Rate'));
+    detail(g, item, k + 'term', 'Loan term', p.loanTerm ? `${p.loanTerm} years` : '—', sug('Loan Term (Years)'));
+    detail(g, item, k + 'startd', 'Loan start date', date(p.loanStartDate), sug('Loan Start Date'));
+    detail(g, item, k + 'rep', 'Repayment', `${money(p.repayment)} ${PER[p.repaymentFrequency] ?? ''}`, sug('Repayment + Repayment Frequency'));
+    detail(g, item, k + 'type', 'Repayment type', p.loanType === 'IO' ? 'Interest only' : p.loanType === 'P&I' ? 'P&I' : '—', sug('Repayment Type'));
+    detail(g, item, k + 'rent', 'Rent', `${money(p.rentalIncome)} ${PER[p.rentalIncomeFrequency] ?? ''}`, sug('Rent + Rent Frequency'));
+    detail(g, item, k + 'exp', 'Property expenses', `${money(yearly)} a year`, sug('Expenses (yearly total)'));
+  });
+  const placeholders = allProps.length - realIps.length;
+  if (placeholders) rows.push({ key: 'ip:placeholder', section: 'Investment properties', group: 'Investment properties', label: 'Blank "New Property"', value: `${placeholders} placeholder${placeholders > 1 ? 's' : ''}`, props: null, write: {}, skip: 'not sent (placeholder)', note: 'Still the untouched "Add Property" starting figures, so it is not uploaded anywhere.' });
+  if (!realIps.length) none('Investment properties', 'Each property will map to Investment Property 1–2: Address, Future Purchase, Value, Loan Amount, Offset, Interest Rate, Loan Term, Loan Start Date, Repayment (+ Frequency, Type), Rent (+ Frequency), Expenses.');
 
   // Always written on Upload Record
   rows.push({ key: 'meta:scenario', section: 'Every upload', label: 'OODC Latest Scenario Info', value: 'Summary of everything above with no property of its own',
     props: { amount: SCENARIO_INFO_PROP }, write: {}, skip: 'written on every upload' });
   rows.push({ key: 'meta:note', section: 'Every upload', label: 'Crown Money deal note', value: 'All details, in sections', props: null, write: {}, skip: 'added on every upload',
     note: 'A note on the deal with every field, its value, its HubSpot property and whether it was saved.' });
+  for (const r of rows) {
+    if (r.group) continue;
+    r.group = r.section === 'Every upload' ? 'Every upload'
+      : r.section === 'Income' ? 'Income'
+      : r.section.startsWith('Expenses') ? 'Expenses'
+      : r.section === 'Car' || r.section === 'Insurance' ? 'Car & insurance'
+      : 'Client & current loan';
+  }
   return rows;
 };
 
@@ -277,4 +351,4 @@ export const describeMapping = (p: PropPair | null | undefined): string =>
 
 /** Plain-text list of every field for the deal note. */
 export const buildMappingNoteRows = (s: AppState) =>
-  buildMapRows(s).filter(r => !r.key.startsWith('meta:')).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq].filter(Boolean).join(' + ') : '', note: r.note ?? '' }));
+  buildMapRows(s).filter(r => !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq].filter(Boolean).join(' + ') : '', note: r.note ?? '' }));
