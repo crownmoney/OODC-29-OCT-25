@@ -210,8 +210,8 @@ export const buildMapRows = (s: AppState): MapRow[] => {
     const sample = !i.fromHubSpot && isSampleIncome(i.name, i.amount, i.frequency);
     const p = slot?.props ?? (sample ? INCOME_PROPS[norm(i.name)] ?? null : null);
     rows.push({ key: `income:${i.id}`, section: 'Income', label: i.name || 'Income', value: `${money(i.amount)} ${PER[i.frequency]}`, props: p,
-      write: slot && !sample ? pairWrite(slot.props, i.amount, i.frequency) : {},
-      skip: sample ? 'not sent (sample figure)' : undefined,
+      write: slot && !sample && (i.amount || i.fromHubSpot) ? pairWrite(slot.props, i.amount, i.frequency) : {},
+      skip: sample ? 'not sent (sample figure)' : slot && !i.amount && !i.fromHubSpot ? 'not sent (blank: HubSpot value kept)' : undefined,
       note: sample ? SAMPLE_NOTE : slot ? (slot.how === 'standard name' ? undefined : `Name not standard, so ${slot.how}.`) : 'No HubSpot income field left (each person has one Net Income and one Other Income). Goes into OODC Latest Scenario Info.' });
   }
 
@@ -220,8 +220,11 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   for (const e of (s.expenses || []).filter(e => !e.managed)) {
     const p = expenseProps(e.name);
     const sample = !e.fromHubSpot && isSampleExpense(e.name, e.amount, e.frequency);
-    rows.push({ key: `expense:${e.id}`, section: `Expenses · ${e.category}`, label: e.name || 'Expense', value: `${money(e.amount)} ${PER[e.frequency]}`, props: p, write: {}, skip: sample ? 'not sent (sample figure)' : undefined, note: sample ? SAMPLE_NOTE : p ? undefined : NOT_MAPPED });
-    if (p && !sample) {
+    // An empty line (amount left blank) isn't sent, so it can't wipe a real HubSpot figure.
+    const blank = !e.amount && !e.fromHubSpot;
+    rows.push({ key: `expense:${e.id}`, section: `Expenses · ${e.category}`, label: e.name || 'Expense', value: blank ? 'blank' : `${money(e.amount)} ${PER[e.frequency]}`, props: p, write: {},
+      skip: sample ? 'not sent (sample figure)' : blank && p ? 'not sent (blank: HubSpot value kept)' : undefined, note: sample ? SAMPLE_NOTE : p ? undefined : NOT_MAPPED });
+    if (p && !sample && !blank) {
       const prev = byProp.get(p.amount);
       // Two lines on one property (e.g. "Gas" and "Gas etc") are added together as a monthly figure.
       if (!prev) byProp.set(p.amount, { amount: e.amount, f: e.frequency, count: 1 });
@@ -230,7 +233,7 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   }
   for (const r of rows.filter(r => r.key.startsWith('expense:') && r.props)) {
     const agg = byProp.get(r.props!.amount);
-    if (!agg || r.note === SAMPLE_NOTE) continue; // sample lines aren't uploaded
+    if (!agg || r.note === SAMPLE_NOTE || r.skip) continue; // sample and blank lines aren't uploaded
     if (agg.count > 1) r.note = `${agg.count} lines share this HubSpot property, so their monthly total is uploaded.`;
     r.write = pairWrite(r.props!, agg.amount, agg.f);
   }
