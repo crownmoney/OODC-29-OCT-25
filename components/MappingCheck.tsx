@@ -11,7 +11,7 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
   const rows = useMemo(() => (isOpen ? buildMapRows(appState) : []), [isOpen, appState]);
   if (!isOpen) return null;
   const shown = rows.filter(r => filter === 'all' || (filter === 'mapped') === !!r.props);
-  const unmapped = rows.filter(r => !r.props).length;
+  const unmapped = rows.filter(r => !r.props && !r.key.startsWith('meta:')).length;
   const copy = () => {
     const text = ['Section\tField\tValue\tHubSpot property\tNote', ...rows.map(r => [r.section, r.label, r.value, r.props ? [r.props.amount, r.props.freq].filter(Boolean).join(' + ') : 'NOT MAPPED', r.note ?? ''].join('\t'))].join('\n');
     navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
@@ -54,7 +54,7 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
                     {r.note && <p className="mt-1 text-[11px] text-[var(--text-color-muted)]">{r.note}</p>}
                   </td>
                   <td className="py-2 font-mono text-[11px] text-[var(--text-color)]">
-                    {Object.keys(r.write).length ? Object.entries(r.write).map(([k, v]) => <div key={k}>{k} = {v}</div>) : <span className="font-sans text-[var(--text-color-muted)]">{r.props ? 'not sent (no value)' : 'scenario info + note'}</span>}
+                    {Object.keys(r.write).length ? Object.entries(r.write).map(([k, v]) => <div key={k}>{k} = {v}</div>) : <span className={`font-sans ${r.skip?.includes('sample') ? 'font-semibold text-amber-700' : 'text-[var(--text-color-muted)]'}`}>{r.skip ?? (r.props ? 'not sent (no value)' : 'goes into OODC Latest Scenario Info + note')}</span>}
                   </td>
                 </tr>
               ))}

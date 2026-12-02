@@ -1,6 +1,6 @@
 import { AppState, Frequency } from '../types';
 import { realProperties } from './sampleData';
-import { EXPENSE_PROPS, INCOME_PROPS, INSURANCE_PROPS } from './hubspotMap';
+import { INSURANCE_PROPS, expenseProps, incomeSlots } from './hubspotMap';
 
 // Plain-text summary for the HubSpot deal property "OODC Latest Scenario Info"
 // (oodc_latest_scenario_info). It holds what has no HubSpot field of its own:
@@ -8,8 +8,6 @@ import { EXPENSE_PROPS, INCOME_PROPS, INSURANCE_PROPS } from './hubspotMap';
 // income and expense lines that aren't mapped, investment properties and notes.
 
 // Lines with a HubSpot property of their own come from the shared map.
-const MAPPED_EXPENSES = { has: (n: string) => n in EXPENSE_PROPS };
-const MAPPED_INCOMES = { has: (n: string) => n in INCOME_PROPS || n === 'household income' };
 
 const money = (n: number | undefined | null) =>
   new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 2 }).format(Number(n) || 0);
@@ -17,6 +15,7 @@ const per: Record<Frequency, string> = { weekly: 'week', fortnightly: 'fortnight
 const auDate = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10).split('-').reverse().join('/') : s || 'no date');
 
 export const buildScenarioInfo = (s: AppState): string => {
+  const slots = incomeSlots(s);
   const out: string[] = [];
   const section = (title: string, lines: string[]) => {
     if (lines.length) out.push('', title, ...lines.map(l => `- ${l}`));
@@ -37,11 +36,11 @@ export const buildScenarioInfo = (s: AppState): string => {
     `${l.description || l.name || 'One-off'}: ${l.type === 'income' ? 'in' : 'out'} ${money(Math.abs(l.amount))} on ${auDate(l.date)}`));
 
   section('OTHER INCOME (no HubSpot field)', (s.incomes || [])
-    .filter(i => i.amount > 0 && !MAPPED_INCOMES.has((i.name || '').trim().toLowerCase()))
+    .filter(i => i.amount > 0 && !slots.has(i.id) && (i.name || '').trim().toLowerCase() !== 'household income')
     .map(i => `${i.name || 'Income'}: ${money(i.amount)} a ${per[i.frequency] ?? i.frequency}`));
 
   section('OTHER EXPENSES (no HubSpot field)', (s.expenses || [])
-    .filter(e => !e.managed && e.amount > 0 && !MAPPED_EXPENSES.has((e.name || '').trim().toLowerCase()))
+    .filter(e => !e.managed && e.amount > 0 && !expenseProps(e.name))
     .map(e => `${e.name || 'Expense'} (${e.category}): ${money(e.amount)} a ${per[e.frequency] ?? e.frequency}`));
 
   section('OTHER INSURANCE (no HubSpot field)', (s.insurances || [])
