@@ -1,5 +1,6 @@
 import { AppState, Frequency } from '../types';
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
+import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome } from './sampleData';
 
 // ONE place that says which HubSpot DEAL property each calculator field is
 // fetched from AND written back to on Upload Record. Used by the (i) info
@@ -100,43 +101,58 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   const pairWrite = (p: PropPair, amount: number, f: Frequency) =>
     p.freq ? { [p.amount]: num(amount), [p.freq]: HS_FREQ[f] } : { [p.amount]: num(amount * TO_MONTHLY[f] / TO_MONTHLY[p.unit ?? 'monthly']) };
 
-  // Client & loan
+  // Client & loan. Untouched sample figures are never uploaded, unless that
+  // same figure was fetched from HubSpot.
+  const fetchedVal = (key: string) => s.hubspotFetched?.values?.[key];
+  const isFetched = (key: string, v: unknown) => fetchedVal(key) !== undefined && String(fetchedVal(key)) === String(v);
+  const SAMPLE_NOTE = "Still the calculator's sample figure, so it isn't uploaded. Enter the client's real figure.";
   const people = s.people || [];
-  const scalar = (key: string, section: string, label: string, value: unknown, write: string | null) => {
+  const scalar = (key: string, section: string, label: string, value: unknown, write: string | null, sample = false) => {
     const p = SCALAR_PROPS[key];
-    rows.push({ key, section, label, value: value === undefined || value === null || value === '' ? '—' : String(value), props: p, write: write === null ? {} : { [p.amount]: write } });
+    const skip = sample && !isFetched(key, write);
+    rows.push({ key, section, label, value: value === undefined || value === null || value === '' ? '—' : String(value), props: p,
+      write: write === null || skip ? {} : { [p.amount]: write }, note: skip ? SAMPLE_NOTE : undefined });
   };
-  if (people[0]) scalar('p1age', 'Borrowers', `${people[0].name || 'Person 1'} age`, people[0].age, people[0].age ? String(people[0].age) : null);
-  if (people[1]) scalar('p2age', 'Borrowers', `${people[1].name || 'Person 2'} age`, people[1].age, people[1].age ? String(people[1].age) : null);
-  scalar('kids', 'Household', 'Number of kids', s.numberOfKids ?? 0, String(s.numberOfKids ?? 0));
+  const agesSample = people[0]?.age === SAMPLE_AGES[0] && (people.length < 2 || people[1]?.age === SAMPLE_AGES[1]);
+  if (people[0]) scalar('p1age', 'Borrowers', `${people[0].name || 'Person 1'} age`, people[0].age, people[0].age ? String(people[0].age) : null, agesSample);
+  if (people[1]) scalar('p2age', 'Borrowers', `${people[1].name || 'Person 2'} age`, people[1].age, people[1].age ? String(people[1].age) : null, agesSample);
+  // Kids: 0 is only sent when HubSpot had a number (so the default 0 doesn't wipe a real one).
+  scalar('kids', 'Household', 'Number of kids', s.numberOfKids ?? 0, (s.numberOfKids ?? 0) > 0 || fetchedVal('kids') !== undefined ? String(s.numberOfKids ?? 0) : null);
   scalar('lender', 'Current loan', 'Current lender', s.currentLender, s.currentLender || null);
   const l = s.loan;
-  scalar('propertyValue', 'Current loan', 'Property value', l.propertyValue ? money(l.propertyValue) : '', l.propertyValue ? num(l.propertyValue) : null);
-  scalar('loanAmount', 'Current loan', 'Loan amount', l.amount ? money(l.amount) : '', l.amount ? num(l.amount) : null);
-  scalar('offset', 'Current loan', 'Offset balance', money(l.offsetBalance || 0), num(l.offsetBalance || 0));
-  scalar('rate', 'Current loan', 'Interest rate', `${l.interestRate}%`, String(l.interestRate));
+  const loanSample = l.amount === SAMPLE_LOAN.amount && l.propertyValue === SAMPLE_LOAN.propertyValue;
+  scalar('propertyValue', 'Current loan', 'Property value', l.propertyValue ? money(l.propertyValue) : '', l.propertyValue ? num(l.propertyValue) : null, l.propertyValue === SAMPLE_LOAN.propertyValue);
+  scalar('loanAmount', 'Current loan', 'Loan amount', l.amount ? money(l.amount) : '', l.amount ? num(l.amount) : null, l.amount === SAMPLE_LOAN.amount);
+  // Offset: $0 is only sent when HubSpot had an offset (so a real one isn't wiped by an empty field).
+  const off = l.offsetBalance || 0;
+  scalar('offset', 'Current loan', 'Offset balance', money(off), off > 0 || fetchedVal('offset') !== undefined ? num(off) : null, off === SAMPLE_LOAN.offsetBalance);
+  if (!off && fetchedVal('offset') === undefined) rows[rows.length - 1].note = "Offset is $0, so HubSpot's offset is left as it is.";
+  scalar('rate', 'Current loan', 'Interest rate', `${l.interestRate}%`, String(l.interestRate), loanSample && l.interestRate === SAMPLE_LOAN.interestRate);
   if (l.repayment) {
     const p = SCALAR_PROPS.repayment;
     const f = (l.frequency || 'monthly') as Frequency;
+    const skip = l.repayment === SAMPLE_LOAN.repayment && f === 'monthly' && !isFetched('repayment', l.repayment);
     rows.push({ key: 'repayment', section: 'Current loan', label: 'Repayments', value: `${money(l.repayment)} ${PER[f]}`, props: p,
-      write: { [p.amount]: num(l.repayment * TO_MONTHLY[f]), [p.freq!]: HS_FREQ[f] },
-      note: 'HubSpot "Monthly Loan Repayments" gets the monthly equivalent; "Repayment Frequency" gets how often they actually pay.' });
+      write: skip ? {} : { [p.amount]: num(l.repayment * TO_MONTHLY[f]), [p.freq!]: HS_FREQ[f] },
+      note: skip ? SAMPLE_NOTE : 'HubSpot "Monthly Loan Repayments" gets the monthly equivalent; "Repayment Frequency" gets how often they actually pay.' });
   }
   if (l.loanTerm) scalar('term', 'Current loan', 'Years left on loan', l.loanTerm, String(l.loanTerm));
 
   // Income
   for (const i of s.incomes || []) {
     const p = INCOME_PROPS[(i.name || '').trim().toLowerCase()] ?? null;
+    const sample = !i.fromHubSpot && isSampleIncome(i.name, i.amount, i.frequency);
     rows.push({ key: `income:${i.id}`, section: 'Income', label: i.name || 'Income', value: `${money(i.amount)} ${PER[i.frequency]}`, props: p,
-      write: p ? pairWrite(p, i.amount, i.frequency) : {}, note: p ? undefined : NOT_MAPPED });
+      write: p && !sample ? pairWrite(p, i.amount, i.frequency) : {}, note: sample ? SAMPLE_NOTE : p ? undefined : NOT_MAPPED });
   }
 
   // Expenses (generic lines; car & insurance come from their own sections)
   const byProp = new Map<string, { amount: number; f: Frequency; count: number }>();
   for (const e of (s.expenses || []).filter(e => !e.managed)) {
     const p = EXPENSE_PROPS[(e.name || '').trim().toLowerCase()] ?? null;
-    rows.push({ key: `expense:${e.id}`, section: `Expenses · ${e.category}`, label: e.name || 'Expense', value: `${money(e.amount)} ${PER[e.frequency]}`, props: p, write: {}, note: p ? undefined : NOT_MAPPED });
-    if (p) {
+    const sample = !e.fromHubSpot && isSampleExpense(e.name, e.amount, e.frequency);
+    rows.push({ key: `expense:${e.id}`, section: `Expenses · ${e.category}`, label: e.name || 'Expense', value: `${money(e.amount)} ${PER[e.frequency]}`, props: p, write: {}, note: sample ? SAMPLE_NOTE : p ? undefined : NOT_MAPPED });
+    if (p && !sample) {
       const prev = byProp.get(p.amount);
       // Two lines on one property (e.g. "Gas" and "Gas etc") are added together as a monthly figure.
       if (!prev) byProp.set(p.amount, { amount: e.amount, f: e.frequency, count: 1 });
@@ -144,7 +160,8 @@ export const buildMapRows = (s: AppState): MapRow[] => {
     }
   }
   for (const r of rows.filter(r => r.key.startsWith('expense:') && r.props)) {
-    const agg = byProp.get(r.props!.amount)!;
+    const agg = byProp.get(r.props!.amount);
+    if (!agg || r.note === SAMPLE_NOTE) continue; // sample lines aren't uploaded
     if (agg.count > 1) r.note = `${agg.count} lines share this HubSpot property, so their monthly total is uploaded.`;
     r.write = pairWrite(r.props!, agg.amount, agg.f);
   }

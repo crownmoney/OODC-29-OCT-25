@@ -2,6 +2,7 @@ import { AppState, ExpenseItem, Frequency, IncomeItem } from '../types';
 
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES, syncManagedItems } from './managedExpenses';
 import { FormNotes, fromFormNotes } from './formNotesParse';
+import { SAMPLE_EXPENSES, SAMPLE_INCOME_NAMES, SAMPLE_LOAN } from './sampleData';
 
 // Maps the fields returned by /api/hubspot-fetch (HubSpot deal fact-find
 // fields + contact basics) onto calculator fields. Each item is shown to the
@@ -264,13 +265,6 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
 /** Applies the selected items, then re-syncs Car/Insurance-managed expenses. */
 // The calculator starts with sample figures (App.tsx initialAppState). When
 // HubSpot data comes in, those samples must not be left mixed in with it.
-const SAMPLE_INCOME_NAMES = ['person 1 income', 'person 2 income'];
-const SAMPLE_EXPENSES: Record<string, [number, Frequency]> = {
-  food: [200, 'weekly'], fun: [125, 'weekly'], fuel: [75, 'weekly'], holidays: [3000, 'annually'], misc: [200, 'monthly'],
-  gifts: [500, 'annually'], clothes: [100, 'monthly'], 'gas etc': [300, 'quarterly'], 'phone etc': [150, 'monthly'],
-  rates: [500, 'quarterly'], subs: [50, 'monthly'],
-};
-
 // Import item id -> the calculator field it fills (for the "Fetched" tags).
 const insVal = (key: string) => (s: AppState) => s.insurances?.find(i => i.key === key)?.amount ?? undefined;
 export const FETCHED_FIELDS: Record<string, (s: AppState) => string | number | null | undefined> = {
@@ -311,7 +305,7 @@ export const applyImport = (state: AppState, items: ImportItem[], selected: Set<
     s = { ...s, incomes: (s.incomes || []).filter(i => i.isImported || !(prevIncome.has(i.id) || SAMPLE_INCOME_NAMES.includes((i.name || '').toLowerCase()))) };
   }
   // Sample offset ($50,000) isn't the client's: clear it unless HubSpot gave one.
-  if (chosen.length && !chosen.some(it => it.id === 'offset') && s.loan?.offsetBalance === 50000) s = { ...s, loan: { ...s.loan, offsetBalance: 0 } };
+  if (chosen.length && !chosen.some(it => it.id === 'offset') && s.loan?.offsetBalance === SAMPLE_LOAN.offsetBalance) s = { ...s, loan: { ...s.loan, offsetBalance: 0 } };
   if (chosen.length) {
     // Blank sample figures and a previous client's imported figures that this client doesn't have.
     s = { ...s, expenses: (s.expenses || []).map(e => {

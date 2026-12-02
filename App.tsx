@@ -109,7 +109,7 @@ export const initialAppState: AppState = {
     interestRate: 6.5,
     repayment: 2500,
     frequency: 'monthly',
-    offsetBalance: 50000,
+    offsetBalance: 0, // no made-up offset: it's easily mistaken for the client's
     propertyName: 'Primary Property',
   },
   people: [
