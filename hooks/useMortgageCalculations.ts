@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { crownBuffer } from '../services/buffer';
 import { AppState, LoanDetails, Frequency, AmortizationDataPoint, LoanSummary, FutureChange, InvestmentProperty, LoanFrequency, FutureLumpSum, OtherDebt } from '../types';
 
 const MONTHS_IN_YEAR = 12;
@@ -385,7 +386,7 @@ export const useMortgageCalculations = (appState: AppState) => {
                 return { termInYears: Infinity, totalInterest: Infinity, totalPaid: Infinity, amortizationSchedule: [], errorMessage: "Your entered repayments or surplus cannot service the loan. Please increase your income, reduce expenses, or increase repayments." };
             }
             const consolidatedAmount = (otherDebts || []).reduce((sum, d) => sum + d.amount, 0);
-            const crownLoanDetailsForCalc = { amount: (loan.amount + consolidatedAmount), interestRate: crownMoneyInterestRate, repayment: crownSurplus + primaryLoanRepayment, frequency: 'monthly' as const, offsetBalance: loan.offsetBalance };
+            const crownLoanDetailsForCalc = { amount: (loan.amount + consolidatedAmount + crownBuffer(appState)), interestRate: crownMoneyInterestRate, repayment: crownSurplus + primaryLoanRepayment, frequency: 'monthly' as const, offsetBalance: loan.offsetBalance };
             const result = calculateAmortization(crownLoanDetailsForCalc, { futureChanges: allFutureChanges, futureLumpSums, strategy: 'crown' });
             if (result.termInYears === Infinity) {
                 return { termInYears: Infinity, totalInterest: Infinity, totalPaid: Infinity, amortizationSchedule: [], errorMessage: result.errorMessage || "The loan cannot be paid off with the current surplus and repayments." };
@@ -394,7 +395,7 @@ export const useMortgageCalculations = (appState: AppState) => {
         } catch (e) {
             return { termInYears: Infinity, totalInterest: Infinity, totalPaid: Infinity, amortizationSchedule: [], errorMessage: "A calculation error occurred." };
         }
-    }, [loan, otherDebts, budgetCalculations, crownMoneyInterestRate, allFutureChanges, futureLumpSums]);
+    }, [loan, otherDebts, budgetCalculations, crownMoneyInterestRate, allFutureChanges, futureLumpSums, appState.crownBuffer]);
 
     const investmentLoanCalculations = useMemo(() => {
         try {
@@ -630,7 +631,7 @@ export const useMortgageCalculations = (appState: AppState) => {
             const { crownSurplus } = budgetCalculations;
             const primaryLoanRepayment = getMonthlyAmount(loan.repayment, loan.frequency);
             const consolidatedAmount = (otherDebts || []).reduce((sum, d) => sum + d.amount, 0);
-            return calculateAmortization({ amount: (loan.amount + consolidatedAmount), interestRate: crownMoneyInterestRate, repayment: crownSurplus + primaryLoanRepayment, frequency: 'monthly', offsetBalance: loan.offsetBalance }, { futureChanges: allFutureChanges, futureLumpSums, strategy: 'crown', debtRecyclingConfig: { investmentRate: debtRecyclingInvestmentRate, loanInterestRate: debtRecyclingLoanInterestRate, marginalTaxRate: marginalTaxRate, percentage: debtRecyclingPercentage } });
+            return calculateAmortization({ amount: (loan.amount + consolidatedAmount + crownBuffer(appState)), interestRate: crownMoneyInterestRate, repayment: crownSurplus + primaryLoanRepayment, frequency: 'monthly', offsetBalance: loan.offsetBalance }, { futureChanges: allFutureChanges, futureLumpSums, strategy: 'crown', debtRecyclingConfig: { investmentRate: debtRecyclingInvestmentRate, loanInterestRate: debtRecyclingLoanInterestRate, marginalTaxRate: marginalTaxRate, percentage: debtRecyclingPercentage } });
         } catch (e) { return { termInYears: Infinity, totalInterest: 0, totalPaid: 0, amortizationSchedule: [] }; }
     }, [appState, otherDebts, crownMoneyInterestRate, budgetCalculations, allFutureChanges, futureLumpSums, loan]);
 

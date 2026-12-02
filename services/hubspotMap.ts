@@ -1,6 +1,7 @@
 import { AppState, Frequency } from '../types';
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
 import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome, realProperties } from './sampleData';
+import { crownBuffer } from './buffer';
 
 // ONE place that says which HubSpot DEAL property each calculator field is
 // fetched from AND written back to on Upload Record. Used by the (i) info
@@ -213,6 +214,9 @@ export const buildMapRows = (s: AppState): MapRow[] => {
       write: skip ? {} : { [p.amount]: num(l.repayment * TO_MONTHLY[f]), [p.freq!]: HS_FREQ[f] }, skip: skip ? 'not sent (sample figure)' : undefined,
       note: skip ? SAMPLE_NOTE : 'HubSpot "Monthly Loan Repayments" gets the monthly equivalent; "Repayment Frequency" gets how often they actually pay.' });
   }
+  if (crownBuffer(s)) rows.push({ key: 'buffer', section: 'Current loan', label: 'Buffer (added to Crown loan)', value: money(crownBuffer(s)), props: null, write: {},
+    skip: 'goes into OODC Latest Scenario Info + note', suggested: 'OODC Buffer Amount',
+    note: 'No HubSpot property yet. Until it exists this goes into OODC Latest Scenario Info and the deal note.' });
   if (l.loanTerm) scalar('term', 'Current loan', 'Years left on loan', l.loanTerm, String(l.loanTerm));
 
   // Income

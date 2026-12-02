@@ -1,4 +1,5 @@
 import { AppState, Frequency } from '../types';
+import { crownBuffer } from './buffer';
 import { calculateAmortization, getMonthlyAmount } from '../hooks/useMortgageCalculations';
 
 // ---------------------------------------------------------------------------
@@ -103,7 +104,7 @@ export const assessDnq = (appState: AppState, calculations: any): DnqAssessment 
   const bankInterest = bankCalc.totalInterest + otherDebtsInterest;
 
   const crownLoan = {
-    amount: loan.amount + otherDebtsTotal,
+    amount: loan.amount + otherDebtsTotal + crownBuffer(appState),
     interestRate: crownMoneyInterestRate,
     repayment: crownSurplus + monthlyHomeLoanRepayment,
     frequency: 'monthly' as Frequency,

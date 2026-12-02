@@ -1,4 +1,5 @@
 import MapInfo from './common/MapInfo';
+import { crownBuffer } from '../services/buffer';
 import { expenseProps, incomeSlots } from '../services/hubspotMap';
 import React, { useState, useEffect, useMemo } from 'react';
 import FetchedBadge from './common/FetchedBadge';
@@ -53,7 +54,7 @@ const FutureChangeImpactDisplay: React.FC<{
 
         const consolidatedAmount = (otherDebts || []).reduce((sum, d) => sum + d.amount, 0);
         const crownLoanForCalc = {
-            amount: (loan.amount + consolidatedAmount) - (loan.offsetBalance || 0),
+            amount: (loan.amount + consolidatedAmount + crownBuffer(appState)) - (loan.offsetBalance || 0),
             interestRate: crownMoneyInterestRate,
             repayment: crownSurplus,
             frequency: 'monthly' as const,
@@ -421,7 +422,7 @@ const LumpSumImpactDisplay: React.FC<{
 
         const consolidatedAmount = (otherDebts || []).reduce((sum, d) => sum + d.amount, 0);
         const crownLoanForCalc = {
-            amount: (loan.amount + consolidatedAmount) - (loan.offsetBalance || 0),
+            amount: (loan.amount + consolidatedAmount + crownBuffer(appState)) - (loan.offsetBalance || 0),
             interestRate: crownMoneyInterestRate,
             repayment: crownSurplus,
             frequency: 'monthly' as const,

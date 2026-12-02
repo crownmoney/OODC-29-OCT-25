@@ -1,5 +1,6 @@
 import { AppState, Frequency } from '../types';
 import { realProperties } from './sampleData';
+import { crownBuffer, crownLoanBeforeBuffer } from './buffer';
 import { getMonthlyAmount } from '../hooks/useMortgageCalculations';
 import { HOUSEHOLD_LABELS, getBenchmarkResult } from '../data/householdBenchmarks';
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
@@ -105,6 +106,7 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): Upl
     { label: 'LVR', value: lvr === null ? '—' : `${lvr.toFixed(1)}%`, tone: lvr !== null && lvr > 80 ? 'warn' : undefined },
     { label: 'Interest rate (bank)', value: `${l.interestRate}%` },
     { label: 'Crown Money rate', value: `${s.crownMoneyInterestRate}%` },
+    ...(crownBuffer(s) ? [{ label: 'Buffer (added to the Crown loan)', value: money(crownBuffer(s)) }, { label: 'New Crown loan incl. buffer', value: money(crownLoanBeforeBuffer(s) + crownBuffer(s)) }] : []),
     { label: 'Repayments', value: `${amt(l.repayment, l.frequency as Frequency)} (${money(monthly(l.repayment, l.frequency as Frequency))} a month)` },
     { label: 'Offset balance', value: money(l.offsetBalance || 0) },
     ...(l.loanTerm ? [{ label: 'Years left on loan', value: String(l.loanTerm) }] : []),

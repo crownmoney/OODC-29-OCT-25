@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react';
+import BufferControl from './BufferControl';
+import { crownBuffer } from '../services/buffer';
 import MapInfo from './common/MapInfo';
 import FetchedBadge from './common/FetchedBadge';
 import { SCALAR_PROPS } from '../services/hubspotMap';
@@ -140,7 +142,7 @@ const Tab4_OODC: React.FC<Props> = ({ appState, setAppState, calculations }) => 
     
     // We must include consolidated debt in the base amount just like the hook does
     const consolidatedAmount = (otherDebts || []).reduce((sum, d) => sum + d.amount, 0);
-    const totalDebtAmount = loan.amount + consolidatedAmount;
+    const totalDebtAmount = loan.amount + consolidatedAmount + crownBuffer(appState);
     
     const primaryLoanRepayment = getMonthlyAmount(loan.repayment, loan.frequency);
     
@@ -327,6 +329,7 @@ const Tab4_OODC: React.FC<Props> = ({ appState, setAppState, calculations }) => 
           content: (
             <div className="space-y-6">
                 <SliderInput label="Crown Money Interest Rate" badge={<><MapInfo props={SCALAR_PROPS.crownRate} label="Crown Money interest rate" /><FetchedBadge title={fetchedTitle(appState, 'crownRate', appState.crownMoneyInterestRate)} /></>} value={appState.crownMoneyInterestRate} onChange={(v) => setAppState(prev => ({ ...prev, crownMoneyInterestRate: v }))} min={1} max={15} step={0.05} unit="%" />
+                <BufferControl appState={appState} setAppState={setAppState} />
                 <SliderInput label="Simulate Additional Monthly Income" value={additionalMonthlyIncome} onChange={setAdditionalMonthlyIncome} min={0} max={5000} step={50} unit="$" />
             </div>
           )
@@ -361,7 +364,8 @@ const Tab4_OODC: React.FC<Props> = ({ appState, setAppState, calculations }) => 
             (() => {
                 const bankPrincipal = loan.amount - (loan.offsetBalance || 0);
                 const consolidatedAmount = (appState.otherDebts || []).reduce((sum, d) => sum + d.amount, 0);
-                const crownPrincipal = loan.amount + consolidatedAmount - (loan.offsetBalance || 0);
+                const buffer = crownBuffer(appState);
+                const crownPrincipal = loan.amount + consolidatedAmount + buffer - (loan.offsetBalance || 0);
                 const primaryLoanRepayment = getMonthlyAmount(loan.repayment, loan.frequency);
                 const livingExpenses = totalMonthlyIncome - primaryLoanRepayment - crownSurplus;
                 
@@ -450,7 +454,7 @@ const Tab4_OODC: React.FC<Props> = ({ appState, setAppState, calculations }) => 
                                             <div className="space-y-2 mt-4">
                                                 <p className="font-semibold text-purple-300 text-base">Crown Money Trajectory</p>
                                                 <ul className="list-disc pl-5 text-sm text-slate-300 space-y-2">
-                                                    <li><strong>Starting Balance:</strong> Home Loan ({formatCurrency(loan.amount)}) + Consolidated Debts ({formatCurrency(consolidatedAmount)}) minus Offset ({formatCurrency(loan.offsetBalance || 0)}) = <strong>{formatCurrency(crownPrincipal)}</strong>.</li>
+                                                    <li><strong>Starting Balance:</strong> Home Loan ({formatCurrency(loan.amount)}) + Consolidated Debts ({formatCurrency(consolidatedAmount)}){buffer > 0 && <> + Buffer ({formatCurrency(buffer)})</>} minus Offset ({formatCurrency(loan.offsetBalance || 0)}) = <strong>{formatCurrency(crownPrincipal)}</strong>.</li>
                                                     <li><strong>The Strategy:</strong> Crown's strategy is to aggressively pay down the principal by utilising <strong>all your surplus cashflow</strong>. 
                                                         <div className="mt-2 p-3 bg-white/5 rounded-lg border border-white/10 space-y-1.5 font-mono text-xs shadow-inner">
                                                             <div className="flex justify-between"><span>Monthly Income:</span> <span>{formatCurrency(totalMonthlyIncome)}</span></div>

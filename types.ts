@@ -218,6 +218,8 @@ export interface HubSpotFetched {
 }
 
 export interface AppState {
+  /** Buffer added to the new Crown Money loan (emergency cash at settlement). */
+  crownBuffer?: number;
   hubspotFetched?: HubSpotFetched;
   loan: LoanDetails;
   people: Person[];
