@@ -3,6 +3,9 @@ import { Lightbulb } from 'lucide-react';
 import { AppState } from '../types';
 import SliderInput from './common/SliderInput';
 import MapInfo from './common/MapInfo';
+import FetchedBadge from './common/FetchedBadge';
+import { SCALAR_PROPS } from '../services/hubspotMap';
+import { fetchedTitle } from '../services/hubspotImport';
 import { BUFFER_MAX, crownBuffer, crownLoanBeforeBuffer, recommendedBuffer } from '../services/buffer';
 
 const money = (n: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(n);
@@ -18,7 +21,7 @@ const BufferControl: React.FC<{ appState: AppState; setAppState: React.Dispatch<
   const set = (v: number) => setAppState(prev => ({ ...prev, crownBuffer: Math.min(BUFFER_MAX, Math.max(0, Math.round(v))) }));
   return (
     <div>
-      <SliderInput label="Buffer" badge={<MapInfo props={null} label="Buffer" />} value={buffer} onChange={set} min={0} max={BUFFER_MAX} step={1000} unit="$" />
+      <SliderInput label="Buffer" badge={<><MapInfo props={SCALAR_PROPS.buffer} label="Buffer" /><FetchedBadge title={fetchedTitle(appState, 'buffer', buffer)} /></>} value={buffer} onChange={set} min={0} max={BUFFER_MAX} step={1000} unit="$" />
       <div className="mt-2 flex flex-wrap items-start gap-3 rounded-xl bg-[#F3EBF8] px-4 py-3 print:hidden">
         <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#9B4FB0]" />
         <div className="min-w-0 flex-1 text-sm leading-snug text-[#250B40]">

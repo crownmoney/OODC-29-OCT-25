@@ -97,6 +97,9 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   const bal = n(d.current_loan_balance);
   if (bal !== null) items.push({ id: 'loanAmount', group: 'Current loan', label: 'Loan balance', value: money(bal), source: 'deal: current_loan_balance', apply: s => ({ ...s, loan: { ...s.loan, amount: bal } }) });
   const rate = n(d.current_interest_rate);
+  const buf = n(d.loan_buffer_requested);
+  if (buf !== null) items.push({ id: 'buffer', group: 'Current loan', label: 'Buffer (added to Crown loan)', value: money(buf), source: 'deal: loan_buffer_requested',
+    note: buf > 50000 ? 'More than the calculator allows; it will be set to $50,000.' : undefined, apply: s => ({ ...s, crownBuffer: Math.min(50000, Math.max(0, buf)) }) });
   const crownRate = n(d.interest_rate_quoted);
   if (crownRate !== null) items.push({ id: 'crownRate', group: 'Current loan', label: 'Crown Money interest rate (quoted)', value: `${crownRate}%`, source: 'deal: interest_rate_quoted', apply: s => ({ ...s, crownMoneyInterestRate: crownRate }) });
   if (rate !== null) items.push({ id: 'rate', group: 'Current loan', label: 'Interest rate', value: `${rate}%`, source: 'deal: current_interest_rate', apply: s => ({ ...s, loan: { ...s.loan, interestRate: rate } }) });
@@ -274,7 +277,7 @@ export const FETCHED_FIELDS: Record<string, (s: AppState) => string | number | n
   p1age: s => s.people?.[0]?.age, p2age: s => s.people?.[1]?.age,
   phone: s => s.clientPhone, email: s => s.clientEmail, kids: s => s.numberOfKids, lender: s => s.currentLender,
   loanAmount: s => s.loan?.amount, rate: s => s.loan?.interestRate, repayment: s => s.loan?.repayment,
-  offset: s => s.loan?.offsetBalance, propertyValue: s => s.loan?.propertyValue, term: s => s.loan?.loanTerm, crownRate: s => s.crownMoneyInterestRate,
+  offset: s => s.loan?.offsetBalance, propertyValue: s => s.loan?.propertyValue, term: s => s.loan?.loanTerm, crownRate: s => s.crownMoneyInterestRate, buffer: s => s.crownBuffer ?? 0,
   health: insVal('health'), house: insVal('house'), life: insVal('life'), incomeprot: insVal('income'), pet: insVal('pet'),
   carins: s => s.carSetup?.insurance.amount, carmaint: s => s.carSetup?.maintenance.amount, carrego: s => s.carSetup?.rego.amount,
 };

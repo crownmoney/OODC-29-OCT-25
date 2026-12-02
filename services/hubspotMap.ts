@@ -164,6 +164,7 @@ export const SCALAR_PROPS: Record<string, PropPair> = {
   propertyValue: { amount: 'security_1_value' },
   term: { amount: 'years_left_on_current_loan' },
   crownRate: { amount: 'interest_rate_quoted' },
+  buffer: { amount: 'loan_buffer_requested' },
 };
 export const SCENARIO_INFO_PROP = 'oodc_latest_scenario_info';
 
@@ -214,9 +215,10 @@ export const buildMapRows = (s: AppState): MapRow[] => {
       write: skip ? {} : { [p.amount]: num(l.repayment * TO_MONTHLY[f]), [p.freq!]: HS_FREQ[f] }, skip: skip ? 'not sent (sample figure)' : undefined,
       note: skip ? SAMPLE_NOTE : 'HubSpot "Monthly Loan Repayments" gets the monthly equivalent; "Repayment Frequency" gets how often they actually pay.' });
   }
-  if (crownBuffer(s)) rows.push({ key: 'buffer', section: 'Current loan', label: 'Buffer (added to Crown loan)', value: money(crownBuffer(s)), props: null, write: {},
-    skip: 'goes into OODC Latest Scenario Info + note', suggested: 'OODC Buffer Amount',
-    note: 'No HubSpot property yet. Until it exists this goes into OODC Latest Scenario Info and the deal note.' });
+  // Buffer added to the Crown loan. $0 is only sent if HubSpot had a buffer, so the default can't wipe one.
+  const buf = crownBuffer(s);
+  scalar('buffer', 'Current loan', 'Buffer (added to Crown loan)', money(buf), buf > 0 || fetchedVal('buffer') !== undefined ? num(buf) : null);
+  if (!buf && fetchedVal('buffer') === undefined) { const r = rows[rows.length - 1]; r.skip = 'not sent ($0: HubSpot value kept)'; }
   if (l.loanTerm) scalar('term', 'Current loan', 'Years left on loan', l.loanTerm, String(l.loanTerm));
 
   // Income

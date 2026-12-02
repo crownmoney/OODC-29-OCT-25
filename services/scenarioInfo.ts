@@ -1,6 +1,5 @@
 import { AppState, Frequency } from '../types';
 import { realProperties } from './sampleData';
-import { crownBuffer } from './buffer';
 import { INSURANCE_PROPS, expenseProps, incomeSlots } from './hubspotMap';
 
 // Plain-text summary for the HubSpot deal property "OODC Latest Scenario Info"
@@ -21,8 +20,6 @@ export const buildScenarioInfo = (s: AppState): string => {
   const section = (title: string, lines: string[]) => {
     if (lines.length) out.push('', title, ...lines.map(l => `- ${l}`));
   };
-
-  if (crownBuffer(s)) section('BUFFER', [`${money(crownBuffer(s))} added to the new Crown Money loan (emergency cash at settlement)`]);
 
   section('OTHER DEBTS TO CONSOLIDATE', (s.otherDebts || []).filter(d => d.amount > 0 || d.name).map(d =>
     `${d.name || 'Debt'}: ${money(d.amount)} owing at ${d.interestRate}% | repayment ${money(d.repayment)} a ${per[d.frequency] ?? d.frequency}` +
