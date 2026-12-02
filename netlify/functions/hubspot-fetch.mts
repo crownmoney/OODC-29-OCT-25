@@ -14,7 +14,7 @@ export const DEAL_PROPS = [
   // People & household
   "client_first_names", "loan_holder__1_age", "loan_holder__2_age", "kids", "kids_under_18",
   // Current loan
-  "current_lender__sales_", "bank_name", "current_loan_balance", "current_interest_rate",
+  "current_lender__sales_", "bank_name", "current_loan_balance", "current_interest_rate", "interest_rate_quoted",
   "monthly_loan_repayments2", "total_monthly_repayments__current_", "repayment_frequency",
   "offset_account_balance", "years_left_on_current_loan", "security_1_value", "total_security_property_values",
   // Income

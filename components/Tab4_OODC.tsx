@@ -1,4 +1,8 @@
 import React, { useState, useMemo } from 'react';
+import MapInfo from './common/MapInfo';
+import FetchedBadge from './common/FetchedBadge';
+import { SCALAR_PROPS } from '../services/hubspotMap';
+import { fetchedTitle } from '../services/hubspotImport';
 import { AppState, AmortizationDataPoint, LoanDetails } from '../types';
 import Card from './common/Card';
 import SliderInput from './common/SliderInput';
@@ -322,7 +326,7 @@ const Tab4_OODC: React.FC<Props> = ({ appState, setAppState, calculations }) => 
           title: "1. Setup & \"What If\" Scenario",
           content: (
             <div className="space-y-6">
-                <SliderInput label="Crown Money Interest Rate" value={appState.crownMoneyInterestRate} onChange={(v) => setAppState(prev => ({ ...prev, crownMoneyInterestRate: v }))} min={1} max={15} step={0.05} unit="%" />
+                <SliderInput label="Crown Money Interest Rate" badge={<><MapInfo props={SCALAR_PROPS.crownRate} label="Crown Money interest rate" /><FetchedBadge title={fetchedTitle(appState, 'crownRate', appState.crownMoneyInterestRate)} /></>} value={appState.crownMoneyInterestRate} onChange={(v) => setAppState(prev => ({ ...prev, crownMoneyInterestRate: v }))} min={1} max={15} step={0.05} unit="%" />
                 <SliderInput label="Simulate Additional Monthly Income" value={additionalMonthlyIncome} onChange={setAdditionalMonthlyIncome} min={0} max={5000} step={50} unit="$" />
             </div>
           )

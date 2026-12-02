@@ -162,6 +162,7 @@ export const SCALAR_PROPS: Record<string, PropPair> = {
   offset: { amount: 'offset_account_balance' },
   propertyValue: { amount: 'security_1_value' },
   term: { amount: 'years_left_on_current_loan' },
+  crownRate: { amount: 'interest_rate_quoted' },
 };
 export const SCENARIO_INFO_PROP = 'oodc_latest_scenario_info';
 
@@ -202,6 +203,8 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   if (!off && fetchedVal('offset') === undefined) { rows[rows.length - 1].note = "Offset is $0, so HubSpot's offset is left as it is."; rows[rows.length - 1].skip = 'not sent ($0: HubSpot value kept)'; }
   if (!(s.numberOfKids ?? 0) && fetchedVal('kids') === undefined) { const k = rows.find(r => r.key === 'kids')!; k.skip = "not sent (0: HubSpot value kept)"; k.note = "0 kids is only sent if HubSpot had a number, so a real one isn't wiped."; }
   scalar('rate', 'Current loan', 'Interest rate', `${l.interestRate}%`, String(l.interestRate), loanSample && l.interestRate === SAMPLE_LOAN.interestRate);
+  // Crown Money rate (OODC tab) = the rate quoted in the strategy session. 6.5% is the calculator's starting figure.
+  scalar('crownRate', 'Current loan', 'Crown Money interest rate', `${s.crownMoneyInterestRate}%`, s.crownMoneyInterestRate ? String(s.crownMoneyInterestRate) : null, s.crownMoneyInterestRate === SAMPLE_LOAN.interestRate);
   if (l.repayment) {
     const p = SCALAR_PROPS.repayment;
     const f = (l.frequency || 'monthly') as Frequency;
