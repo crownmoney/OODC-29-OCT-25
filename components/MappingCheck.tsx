@@ -25,7 +25,7 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
   const [copied, setCopied] = useState(false);
   const rows = useMemo(() => (isOpen ? buildMapRows(appState) : []), [isOpen, appState]);
   if (!isOpen) return null;
-  const real = rows.filter(r => !/^(meta|none):/.test(r.key));
+  const real = rows.filter(r => !/^(meta|none):|^ip:placeholder$/.test(r.key));
   const isMapped = (r: MapRow) => !!r.props;
   const unmapped = real.filter(r => !isMapped(r)).length;
   const shown = rows.filter(r => filter === 'all' || (r.key.startsWith('none:') ? filter === 'unmapped' : (filter === 'mapped') === isMapped(r)));
@@ -63,7 +63,7 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
             if (!list.length) return null;
             const info = GROUP_INFO[g];
             const Icon = info.icon;
-            const groupReal = rows.filter(r => r.group === g && !/^(meta|none):/.test(r.key));
+            const groupReal = rows.filter(r => r.group === g && !/^(meta|none):|^ip:placeholder$/.test(r.key));
             const pending = groupReal.filter(r => !r.props).length;
             let lastItem = '';
             return (
