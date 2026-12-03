@@ -16,7 +16,7 @@ const inputBase = "bg-[var(--input-bg-color)] p-2 rounded border focus:outline-n
 const ok = "border-[var(--input-border-color)]";
 const missing = "border-amber-500 ring-1 ring-amber-400";
 
-const INS_IMPORT_ID: Record<string, string> = { income: 'incomeprot' };
+const INS_IMPORT_ID: Record<string, string> = { income: 'incomeprot', other: 'otherins' };
 const FREQUENCIES: Frequency[] = ['weekly', 'fortnightly', 'monthly', 'quarterly', 'annually'];
 
 const parseAmount = (v: string): number | null => (v.trim() === '' ? null : Math.max(0, parseFloat(v) || 0));

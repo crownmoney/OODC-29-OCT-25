@@ -16,7 +16,7 @@ export interface FromNotes {
   props: Record<string, string>;
   /** Deal property name -> where it came from (for the review screen). */
   source: Record<string, string>;
-  /** Health check lines that have no HubSpot property (e.g. Holidays). */
+  /** Health check lines that have no HubSpot property of their own. */
   extraLines: (NoteLine & { source: string })[];
   debts: (NoteDebt & { source: string })[];
   person2Name?: string;
@@ -31,7 +31,10 @@ const auDate = (iso: string) => (iso ? new Date(iso).toLocaleDateString('en-AU',
 
 // Health check label (lower case) -> [amount property, frequency property | null]
 const FHC_PROPS: Record<string, [string, string | null]> = {
-  'food': ['food', 'food_frequency'], 'fuel': ['fuel', 'fuel_frequency'], 'fun': ['fun', null],
+  'food': ['food', 'food_frequency'], 'fuel': ['fuel', 'fuel_frequency'], 'fun': ['fun', 'fun_frequency'],
+  'holidays': ['holidays', 'holidays_frequency'], 'holiday': ['holidays', 'holidays_frequency'],
+  'misc': ['misc', 'misc_frequency'], 'gifts': ['gifts', 'gifts_frequency'], 'clothes': ['clothes', 'clothes_frequency'], 'clothing': ['clothes', 'clothes_frequency'],
+  'other insurance': ['other_insurance', 'other_insurance_frequency'],
   'rates': ['rates', 'rates_frequency'], 'gas': ['gas', 'gas_frequency'],
   'elec': ['electricity', 'electricity_frequency'], 'electricity': ['electricity', 'electricity_frequency'],
   'water': ['water', 'water_frequency'],
@@ -57,7 +60,9 @@ const FHC_PROPS: Record<string, [string, string | null]> = {
   'additional expense 1': ['additional_expense1', 'additional_expense1_frequency'],
   'additional expense 2': ['additional_expense2', 'additional_expense2_frequency'],
   'additional expense 3': ['additional_expense3', 'additional_expense3_frequency'],
-  'home costs': ['home_costs', null],
+  'additional expense 4': ['additional_expense4', 'additional_expense4_frequency'],
+  'additional expense 5': ['additional_expense5', 'additional_expense5_frequency'],
+  'home costs': ['home_costs', 'home_costs_frequency'],
 };
 
 /** Parses the health check note text. */

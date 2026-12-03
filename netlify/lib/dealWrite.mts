@@ -21,6 +21,12 @@ export const WRITABLE_DEAL_PROPS = new Set([
   "life_insurance", "life_insurance_frequency", "income_protection", "income_protection_frequency",
   "pet_insurance", "pet_insurance_frequency", "car_maintenance", "car_maintenance_frequency",
   "car_insurance", "car_insurance_frequency", "car_rego", "car_rego_frequency",
+  "holidays", "holidays_frequency", "misc", "misc_frequency", "gifts", "gifts_frequency", "clothes", "clothes_frequency",
+  "fun_frequency", "home_costs_frequency", "other_insurance", "other_insurance_frequency",
+  "additional_expense4", "additional_expense4_frequency", "additional_expense5", "additional_expense5_frequency",
+  "additional_expense1_description", "additional_expense2_description", "additional_expense3_description", "additional_expense4_description", "additional_expense5_description",
+  "additional_income_1", "additional_income_1_frequency", "additional_income_1_description",
+  "additional_income_2", "additional_income_2_frequency", "additional_income_2_description",
   "oodc_latest_scenario_info",
 ]);
 

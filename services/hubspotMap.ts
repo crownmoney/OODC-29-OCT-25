@@ -12,7 +12,7 @@ import { crownBuffer } from './buffer';
 export const MAP_GROUPS = ['Client & current loan', 'Income', 'Expenses', 'Car & insurance', 'Other debts to consolidate', 'Future changes', 'Investment properties', 'Every upload'] as const;
 export type MapGroup = typeof MAP_GROUPS[number];
 
-export interface PropPair { amount: string; freq?: string; unit?: Frequency }
+export interface PropPair { amount: string; freq?: string; unit?: Frequency; /** text property that gets the line's name */ desc?: string }
 export interface MapRow {
   key: string;
   section: string;
@@ -43,7 +43,7 @@ const num = (n: number) => String(Math.round(n * 100) / 100);
 export const EXPENSE_PROPS: Record<string, PropPair> = {};
 const addExp = (names: string[], amount: string, freq?: string, unit?: Frequency) => names.forEach(n => (EXPENSE_PROPS[n] = { amount, freq, unit }));
 addExp(['food', 'groceries'], 'food', 'food_frequency');
-addExp(['fun'], 'fun', undefined, 'weekly');
+addExp(['fun'], 'fun', 'fun_frequency');
 addExp(['fuel'], 'fuel', 'fuel_frequency');
 addExp(['gas', 'gas etc'], 'gas', 'gas_frequency');
 addExp(['electricity', 'power'], 'electricity', 'electricity_frequency');
@@ -58,15 +58,16 @@ addExp(['other maintenance'], 'other_maintenance', 'other_maintenance_frequency'
 addExp(['kids excursions'], 'kids_excursions', 'kids_excursions_frequency');
 addExp(['rent'], 'rent', 'rent_frequency');
 addExp(['debt repay'], 'debt_repay', 'debt_repay_frequency');
-addExp(['additional expense 1'], 'additional_expense1', 'additional_expense1_frequency');
-addExp(['additional expense 2'], 'additional_expense2', 'additional_expense2_frequency');
-addExp(['additional expense 3'], 'additional_expense3', 'additional_expense3_frequency');
+addExp(['holidays', 'holiday', 'holidays/travel', 'travel', 'holidays & travel'], 'holidays', 'holidays_frequency');
+addExp(['misc', 'misc.', 'miscellaneous', 'sundries'], 'misc', 'misc_frequency');
+addExp(['gifts', 'gift', 'presents', 'birthdays & christmas', 'birthdays/christmas'], 'gifts', 'gifts_frequency');
+addExp(['clothes', 'clothing', 'clothes/shoes', 'clothes & shoes'], 'clothes', 'clothes_frequency');
 addExp(['gym'], 'gym', 'gym_frequency');
 addExp(['subs', 'subscriptions'], 'subscriptions', 'subscriptions_frequency');
 addExp(['pool maintenance', 'pool maint', 'pool'], 'pool_maint', 'pool_maintenance_frequency');
 addExp(['school/education', 'school', 'education', 'private school/education'], 'private_schooleducation', 'private_schooleducation_frequency');
 addExp(['medical'], 'medical2', 'medical2_frequency');
-addExp(['home costs'], 'home_costs', undefined, 'monthly');
+addExp(['home costs'], 'home_costs', 'home_costs_frequency');
 // Names consultants commonly type (or paste) for the same things.
 addExp(['elec', 'electric', 'electricity bill'], 'electricity', 'electricity_frequency');
 addExp(['mobile', 'mobiles', 'mobile phones'], 'phone', 'phone_frequency');
@@ -87,12 +88,40 @@ addExp(['health insurance', 'health ins', 'private health'], 'health_insurance',
 addExp(['life insurance', 'life ins'], 'life_insurance', 'life_insurance_frequency');
 addExp(['pet insurance', 'pet ins'], 'pet_insurance', 'pet_insurance_frequency');
 addExp(['income protection'], 'income_protection', 'income_protection_frequency');
+addExp(['other insurance', 'other ins'], 'other_insurance', 'other_insurance_frequency');
+
+/** Additional Expense 1-5: lines with no property of their own fill these in order; the line's name goes into the Description. */
+export const ADDITIONAL_EXPENSES: PropPair[] = [1, 2, 3, 4, 5].map(i => ({ amount: `additional_expense${i}`, freq: `additional_expense${i}_frequency`, desc: `additional_expense${i}_description` }));
 
 /** Lower case, no stray "*" or double spaces, so "Kids sports/activities****" still matches. */
 const norm = (name: string | undefined) => (name || '').toLowerCase().replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
 /** HubSpot properties for an expense line name (null = no property). */
 export const expenseProps = (name: string | undefined): PropPair | null => EXPENSE_PROPS[norm(name)] ?? null;
 
+/**
+ * HubSpot properties for each expense line (by id). Named lines use their own
+ * property; any other line with an amount takes the next free Additional
+ * Expense 1-5 (a line fetched from one goes back to the same one).
+ */
+export const expenseSlots = (s: AppState): Map<number, PropPair> => {
+  const out = new Map<number, PropPair>();
+  const used = new Set<string>();
+  const lines = (s.expenses || []).filter(e => !e.managed);
+  const custom: typeof lines = [];
+  for (const e of lines) {
+    const p = expenseProps(e.name);
+    if (p) { out.set(e.id, p); continue; }
+    if (!e.fromHubSpot && (!e.amount || isSampleExpense(e.name, e.amount, e.frequency))) continue;
+    custom.push(e);
+  }
+  const take = (e: typeof lines[number], p: PropPair | undefined) => { if (p && !used.has(p.amount) && !out.has(e.id)) { out.set(e.id, p); used.add(p.amount); } };
+  for (const e of custom) take(e, ADDITIONAL_EXPENSES.find(p => p.amount === e.hubspotSlot));
+  for (const e of custom) { const m = norm(e.name).match(/^additional expense ?([1-5])$/); if (m) take(e, ADDITIONAL_EXPENSES[Number(m[1]) - 1]); }
+  for (const e of custom) take(e, ADDITIONAL_EXPENSES.find(p => !used.has(p.amount)));
+  return out;
+};
+/** Generic names that aren't worth writing into a Description field. */
+const genericName = (name: string) => /^(additional (expense|income) ?\d|expense|income|other)?$/.test(norm(name));
 /** Income line name (lower case) -> HubSpot deal properties. */
 export const INCOME_PROPS: Record<string, PropPair> = {
   'primary borrower income': { amount: 'net_income__1', freq: 'net_income_1_frequency' },
@@ -102,39 +131,55 @@ export const INCOME_PROPS: Record<string, PropPair> = {
   'primary borrower other income': { amount: 'net_income_1_other', freq: 'net_income_1_other_frequency' },
   'partner other income': { amount: 'net_income_2_other', freq: 'net_income_2_other_frequency' },
 };
+/** Additional Income 1-2: extra income lines once each person's Net Income is used. Name goes into the Description. */
+export const ADDITIONAL_INCOMES: PropPair[] = [1, 2].map(i => ({ amount: `additional_income_${i}`, freq: `additional_income_${i}_frequency`, desc: `additional_income_${i}_description` }));
+INCOME_PROPS['additional income 1'] = ADDITIONAL_INCOMES[0];
+INCOME_PROPS['additional income 2'] = ADDITIONAL_INCOMES[1];
 
 const NET = [INCOME_PROPS['primary borrower income'], INCOME_PROPS['partner income']];
 const OTHER = [INCOME_PROPS['primary borrower other income'], INCOME_PROPS['partner other income']];
 
 /**
- * Which HubSpot income property each income line goes to. Standard names
- * ("Primary Borrower Income" etc.) first; then other lines by person name
- * (e.g. "Sandra", "Rajeev - Net Income") or, failing that, by order:
- * first line -> Net Income #1, second -> Net Income #2. Lines with
- * "other" or "bonus" in the name go to the "Other" income fields.
+ * Which HubSpot income property each income line goes to. A line fetched from
+ * a HubSpot field goes back to it; then standard names ("Primary Borrower
+ * Income" etc.); then other lines by person name (e.g. "Sandra", "Rajeev -
+ * Net Income") or by order: first line -> Net Income #1, second -> Net Income
+ * #2 (only if there is a second person). Lines with "other" or "bonus" in the
+ * name go to that person's "Other" income. Anything left uses Additional
+ * Income 1-2, then a free "Other" field.
  */
 export const incomeSlots = (s: AppState): Map<number, { props: PropPair; how: string }> => {
   const out = new Map<number, { props: PropPair; how: string }>();
   const used = new Set<string>();
   const incomes = (s.incomes || []).filter(i => !(!i.fromHubSpot && isSampleIncome(i.name, i.amount, i.frequency)));
+  const all = [...NET, ...OTHER, ...ADDITIONAL_INCOMES];
+  for (const i of incomes) {
+    const p = all.find(x => x.amount === i.hubspotSlot);
+    if (p && !used.has(p.amount)) { out.set(i.id, { props: p, how: 'fetched from this field' }); used.add(p.amount); }
+  }
   for (const i of incomes) {
     const p = INCOME_PROPS[norm(i.name)];
-    if (p && !used.has(p.amount)) { out.set(i.id, { props: p, how: 'standard name' }); used.add(p.amount); }
+    if (!out.has(i.id) && p && !used.has(p.amount)) { out.set(i.id, { props: p, how: 'standard name' }); used.add(p.amount); }
   }
   const firstName = (n?: string) => norm(n).split(/[\s,&-]+/)[0] ?? '';
   const names = (s.people || []).map(p => firstName(p.name)).map(n => (n.length >= 2 && !/^person$/.test(n) ? n : ''));
+  const nPeople = Math.max(1, Math.min(2, (s.people || []).length));
   for (const i of incomes) {
     if (out.has(i.id)) continue;
     const nm = norm(i.name);
     const isOther = /\bother\b|bonus/.test(nm);
     const who = names.findIndex(n => n && nm.includes(n));
-    let pool = isOther ? OTHER : NET;
-    let pick = (who >= 0 && !used.has(pool[who].amount)) ? who : pool.findIndex(p => !used.has(p.amount));
-    // Both Net Income fields taken: an extra income line uses a free "Other" income field.
-    if (pick < 0 && !isOther) { pool = OTHER; pick = (who >= 0 && !used.has(pool[who].amount)) ? who : pool.findIndex(p => !used.has(p.amount)); }
-    if (pick < 0) continue; // more income lines than HubSpot fields
-    out.set(i.id, { props: pool[pick], how: who >= 0 && pick === who ? `matched to ${s.people?.[who]?.name || `person ${who + 1}`}` : 'matched by order' });
-    used.add(pool[pick].amount);
+    const free = (pool: PropPair[], limit = pool.length) => {
+      if (who >= 0 && who < limit && pool[who] && !used.has(pool[who].amount)) return pool[who];
+      return who >= 0 && pool !== ADDITIONAL_INCOMES ? undefined : pool.slice(0, limit).find(p => !used.has(p.amount));
+    };
+    // Order of fields to try for this line.
+    const tries = isOther ? [free(OTHER, nPeople), free(ADDITIONAL_INCOMES)] : [free(NET, nPeople), free(ADDITIONAL_INCOMES), free(OTHER, nPeople)];
+    const pick = tries.find(Boolean);
+    if (!pick) continue; // more income lines than HubSpot fields
+    const how = who >= 0 && (pick === NET[who] || pick === OTHER[who]) ? `matched to ${s.people?.[who]?.name || `person ${who + 1}`}` : ADDITIONAL_INCOMES.includes(pick) ? 'extra income line' : 'matched by order';
+    out.set(i.id, { props: pick, how });
+    used.add(pick.amount);
   }
   return out;
 };
@@ -145,6 +190,7 @@ export const INSURANCE_PROPS: Record<string, PropPair> = {
   life: { amount: 'life_insurance', freq: 'life_insurance_frequency' },
   income: { amount: 'income_protection', freq: 'income_protection_frequency' },
   pet: { amount: 'pet_insurance', freq: 'pet_insurance_frequency' },
+  other: { amount: 'other_insurance', freq: 'other_insurance_frequency' },
 };
 export const CAR_PROPS: Record<'maintenance' | 'insurance' | 'rego', PropPair> = {
   maintenance: { amount: 'car_maintenance', freq: 'car_maintenance_frequency' },
@@ -173,8 +219,10 @@ const NOT_MAPPED = 'No HubSpot property of its own. On upload it goes into "OODC
 /** Every calculator field with its HubSpot mapping and the values Upload Record writes. */
 export const buildMapRows = (s: AppState): MapRow[] => {
   const rows: MapRow[] = [];
-  const pairWrite = (p: PropPair, amount: number, f: Frequency) =>
-    p.freq ? { [p.amount]: num(amount), [p.freq]: HS_FREQ[f] } : { [p.amount]: num(amount * TO_MONTHLY[f] / TO_MONTHLY[p.unit ?? 'monthly']) };
+  const pairWrite = (p: PropPair, amount: number, f: Frequency, name = ''): Record<string, string> => ({
+    ...(p.freq ? { [p.amount]: num(amount), [p.freq]: HS_FREQ[f] } : { [p.amount]: num(amount * TO_MONTHLY[f] / TO_MONTHLY[p.unit ?? 'monthly']) }),
+    ...(p.desc && !genericName(name) ? { [p.desc]: name.trim().slice(0, 250) } : {}),
+  });
 
   // Client & loan. Untouched sample figures are never uploaded, unless that
   // same figure was fetched from HubSpot.
@@ -228,32 +276,34 @@ export const buildMapRows = (s: AppState): MapRow[] => {
     const sample = !i.fromHubSpot && isSampleIncome(i.name, i.amount, i.frequency);
     const p = slot?.props ?? (sample ? INCOME_PROPS[norm(i.name)] ?? null : null);
     rows.push({ key: `income:${i.id}`, section: 'Income', label: i.name || 'Income', value: `${money(i.amount)} ${PER[i.frequency]}`, props: p,
-      write: slot && !sample && (i.amount || i.fromHubSpot) ? pairWrite(slot.props, i.amount, i.frequency) : {},
+      write: slot && !sample && (i.amount || i.fromHubSpot) ? pairWrite(slot.props, i.amount, i.frequency, i.name) : {},
       skip: sample ? 'not sent (sample figure)' : slot && !i.amount && !i.fromHubSpot ? 'not sent (blank: HubSpot value kept)' : undefined,
-      note: sample ? SAMPLE_NOTE : slot ? (slot.how === 'standard name' ? undefined : `Name not standard, so ${slot.how}.`) : 'No HubSpot income field left (each person has one Net Income and one Other Income). Goes into OODC Latest Scenario Info.' });
+      note: sample ? SAMPLE_NOTE : slot ? (slot.how === 'standard name' || slot.how.startsWith('fetched') ? (slot.props.desc ? 'The line name goes into the Description field.' : undefined) : `Name not standard, so ${slot.how}.${slot.props.desc ? ' The line name goes into the Description field.' : ''}`) : 'No HubSpot income field left (Net Income + Other Income for each person, and Additional Income 1–2 are all used). Goes into OODC Latest Scenario Info.' });
   }
 
   // Expenses (generic lines; car & insurance come from their own sections)
-  const byProp = new Map<string, { amount: number; f: Frequency; count: number }>();
+  const byProp = new Map<string, { amount: number; f: Frequency; count: number; name: string }>();
+  const eSlots = expenseSlots(s);
   for (const e of (s.expenses || []).filter(e => !e.managed)) {
-    const p = expenseProps(e.name);
+    const p = eSlots.get(e.id) ?? null;
     const sample = !e.fromHubSpot && isSampleExpense(e.name, e.amount, e.frequency);
     // An empty line (amount left blank) isn't sent, so it can't wipe a real HubSpot figure.
     const blank = !e.amount && !e.fromHubSpot;
     rows.push({ key: `expense:${e.id}`, section: `Expenses · ${e.category}`, label: e.name || 'Expense', value: blank ? 'blank' : `${money(e.amount)} ${PER[e.frequency]}`, props: p, write: {},
-      skip: sample ? 'not sent (sample figure)' : blank && p ? 'not sent (blank: HubSpot value kept)' : undefined, note: sample ? SAMPLE_NOTE : p ? undefined : NOT_MAPPED });
+      skip: sample ? 'not sent (sample figure)' : blank && p ? 'not sent (blank: HubSpot value kept)' : undefined,
+      note: sample ? SAMPLE_NOTE : p ? (p.desc && !expenseProps(e.name) ? `No property of its own, so it uses ${p.amount.replace('additional_expense', 'Additional Expense ')}; the line name goes into its Description.` : undefined) : 'All 5 Additional Expense fields are used, so this goes into "OODC Latest Scenario Info" and the note on the deal.' });
     if (p && !sample && !blank) {
       const prev = byProp.get(p.amount);
       // Two lines on one property (e.g. "Gas" and "Gas etc") are added together as a monthly figure.
-      if (!prev) byProp.set(p.amount, { amount: e.amount, f: e.frequency, count: 1 });
-      else byProp.set(p.amount, { amount: prev.amount * TO_MONTHLY[prev.f] + e.amount * TO_MONTHLY[e.frequency], f: 'monthly', count: prev.count + 1 });
+      if (!prev) byProp.set(p.amount, { amount: e.amount, f: e.frequency, count: 1, name: e.name });
+      else byProp.set(p.amount, { amount: prev.amount * TO_MONTHLY[prev.f] + e.amount * TO_MONTHLY[e.frequency], f: 'monthly', count: prev.count + 1, name: prev.name });
     }
   }
   for (const r of rows.filter(r => r.key.startsWith('expense:') && r.props)) {
     const agg = byProp.get(r.props!.amount);
     if (!agg || r.note === SAMPLE_NOTE || r.skip) continue; // sample and blank lines aren't uploaded
     if (agg.count > 1) r.note = `${agg.count} lines share this HubSpot property, so their monthly total is uploaded.`;
-    r.write = pairWrite(r.props!, agg.amount, agg.f);
+    r.write = pairWrite(r.props!, agg.amount, agg.f, agg.name);
   }
 
   // Car & insurance
@@ -356,8 +406,8 @@ export const buildDealWrite = (s: AppState): Record<string, string> =>
 
 /** Text for the (i) popover of one field. */
 export const describeMapping = (p: PropPair | null | undefined): string =>
-  p ? `HubSpot deal property: ${p.amount}${p.freq ? ` + ${p.freq}` : ` (${PER[p.unit ?? 'monthly']}, no frequency field)`}\nFetched from and uploaded to this property.` : NOT_MAPPED;
+  p ? `HubSpot deal property: ${p.amount}${p.freq ? ` + ${p.freq}` : ` (${PER[p.unit ?? 'monthly']}, no frequency field)`}${p.desc ? ` + ${p.desc} (name)` : ''}\nFetched from and uploaded to this property.` : NOT_MAPPED;
 
 /** Plain-text list of every field for the deal note. */
 export const buildMappingNoteRows = (s: AppState) =>
-  buildMapRows(s).filter(r => !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq].filter(Boolean).join(' + ') : '', note: r.note ?? '' }));
+  buildMapRows(s).filter(r => !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : '', note: r.note ?? '' }));

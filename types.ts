@@ -36,6 +36,8 @@ export interface ExpenseItem {
   fromHubSpot?: boolean;
   /** Set on items generated from the Car / Insurance sections; edited there, not in the generic list. */
   managed?: 'car' | 'insurance';
+  /** HubSpot slot this line was fetched from (e.g. "additional_expense2"), so it goes back to the same one. */
+  hubspotSlot?: string;
 }
 
 /** A cost the agent must answer; null = not answered yet (0 is a valid answer). */
@@ -92,6 +94,8 @@ export interface IncomeItem {
   isImported?: boolean;
   /** Value came from "Fetch from HubSpot" and hasn't been edited since. */
   fromHubSpot?: boolean;
+  /** HubSpot slot this line was fetched from (e.g. "additional_income_1"), so it goes back to the same one. */
+  hubspotSlot?: string;
 }
 
 export interface OtherDebt {

@@ -51,7 +51,7 @@ const upsertExpense = (s: AppState, item: Omit<ExpenseItem, 'id'>, aliases: stri
   const names = [item.name, ...aliases].map(x => x.toLowerCase());
   const expenses = [...(s.expenses || [])];
   const i = expenses.findIndex(e => !e.managed && names.includes((e.name || '').toLowerCase()));
-  if (i >= 0) expenses[i] = { ...expenses[i], amount: item.amount, frequency: item.frequency, category: item.category, isImported: true };
+  if (i >= 0) expenses[i] = { ...expenses[i], name: item.hubspotSlot ? item.name : expenses[i].name, amount: item.amount, frequency: item.frequency, category: item.category, hubspotSlot: item.hubspotSlot, isImported: true };
   else expenses.push({ ...item, id: Date.now() + Math.floor(Math.random() * 1e6), isImported: true });
   return { ...s, expenses };
 };
@@ -117,22 +117,27 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   // --- Income -------------------------------------------------------------------
   const i1 = n(d.net_income__1), i2 = n(d.net_income__2);
   const incomeNote = 'HubSpot labels this "Net Income" but its description says "gross before expenses". Check it is after tax.';
-  const incomeLines: { name: string; amount: number; src: string; freqSrc: string }[] = [];
+  const incomeLines: { name: string; amount: number; src: string; freqSrc: string; slot?: boolean; descSrc?: string }[] = [];
   if (i1) incomeLines.push({ name: 'Primary Borrower Income', amount: i1, src: 'net_income__1', freqSrc: 'net_income_1_frequency' });
   if (i2) incomeLines.push({ name: 'Partner Income', amount: i2, src: 'net_income__2', freqSrc: 'net_income_2_frequency' });
   const o1 = n(d.net_income_1_other), o2 = n(d.net_income_2_other);
   if (o1) incomeLines.push({ name: 'Primary Borrower Other Income', amount: o1, src: 'net_income_1_other', freqSrc: 'net_income_1_other_frequency' });
   if (o2) incomeLines.push({ name: 'Partner Other Income', amount: o2, src: 'net_income_2_other', freqSrc: 'net_income_2_other_frequency' });
+  for (const k of [1, 2]) {
+    const a = n(d[`additional_income_${k}`]);
+    const desc = (d[`additional_income_${k}_description`] || '').trim();
+    if (a) incomeLines.push({ name: desc || `Additional Income ${k}`, amount: a, src: `additional_income_${k}`, freqSrc: `additional_income_${k}_frequency`, slot: true, descSrc: desc ? `additional_income_${k}_description` : undefined });
+  }
   if (incomeLines.length) {
     for (const l of incomeLines) {
       const f = freq(d[l.freqSrc], 'monthly');
       const hasF = !!d[l.freqSrc];
       items.push({
-        id: `inc-${l.src}`, group: 'Income', label: l.name, value: `${money(l.amount)} ${freqLabel(f)}`, source: `deal: ${l.src}${hasF ? `, ${l.freqSrc}` : ''}`,
-        note: hasF ? incomeNote : `${incomeNote} No frequency set in HubSpot (assumed monthly).`,
+        id: `inc-${l.src}`, group: 'Income', label: l.name, value: `${money(l.amount)} ${freqLabel(f)}`, source: `deal: ${l.src}${hasF ? `, ${l.freqSrc}` : ''}${l.descSrc ? `, ${l.descSrc}` : ''}`,
+        note: l.slot ? (hasF ? undefined : 'No frequency set in HubSpot (assumed monthly).') : hasF ? incomeNote : `${incomeNote} No frequency set in HubSpot (assumed monthly).`,
         apply: s => {
-          const others = (s.incomes || []).filter(x => (x.name || '').toLowerCase() !== l.name.toLowerCase());
-          const inc: IncomeItem = { ...(s.incomes?.[0] ?? {}), id: Date.now() + Math.floor(Math.random() * 1e6), name: l.name, amount: l.amount, frequency: f, isImported: true } as IncomeItem;
+          const others = (s.incomes || []).filter(x => (x.name || '').toLowerCase() !== l.name.toLowerCase() && x.hubspotSlot !== l.src);
+          const inc: IncomeItem = { ...(s.incomes?.[0] ?? {}), id: Date.now() + Math.floor(Math.random() * 1e6), name: l.name, amount: l.amount, frequency: f, isImported: true, hubspotSlot: l.slot ? l.src : undefined } as IncomeItem;
           return { ...s, incomes: [...others, inc] };
         },
       });
@@ -160,6 +165,10 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   };
   exp('food', 'Food', 'food', null, 'weekly', 'FFF', ['groceries']);
   exp('fun', 'Fun', 'fun', null, 'weekly', 'FFF');
+  exp('holidays', 'Holidays', 'holidays', null, 'annually', 'Soft Expenses', ['holiday', 'travel']);
+  exp('misc', 'MISC', 'misc', null, 'monthly', 'Soft Expenses', ['miscellaneous']);
+  exp('gifts', 'Gifts', 'gifts', null, 'annually', 'Soft Expenses', ['gift']);
+  exp('clothes', 'Clothes', 'clothes', null, 'monthly', 'Soft Expenses', ['clothing']);
   exp('fuel', 'Fuel', 'fuel', null, 'weekly', 'FFF');
   exp('gas', 'Gas', 'gas', null, 'quarterly', 'Hard Expenses', ['gas etc']);
   exp('electricity', 'Electricity', 'electricity', null, 'quarterly', 'Hard Expenses', ['power']);
@@ -177,9 +186,24 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   exp('kidsexc', 'Kids Excursions', 'kids_excursions', 'kids_excursions_frequency', 'annually', 'Soft Expenses');
   exp('rent', 'Rent', 'rent', 'rent_frequency', 'weekly', 'Hard Expenses');
   exp('debtrepay', 'Debt Repay', 'debt_repay', 'debt_repay_frequency', 'monthly', 'Hard Expenses');
-  // Additional Expense 1-3 (no description field in HubSpot).
-  for (const i of [1, 2, 3]) exp(`addexp${i}`, `Additional Expense ${i}`, `additional_expense${i}`, `additional_expense${i}_frequency`, 'monthly', 'Other', [],
-    d[`additional_expense${i}_frequency`] ? undefined : 'No frequency set in HubSpot (assumed monthly).');
+  // Additional Expense 1-5: the Description is the line's name in the calculator.
+  for (const i of [1, 2, 3, 4, 5]) {
+    const amt = n(d[`additional_expense${i}`]);
+    if (amt === null) continue;
+    const desc = (d[`additional_expense${i}_description`] || '').trim();
+    const fp = `additional_expense${i}_frequency`, f = freq(d[fp], 'monthly'), slot = `additional_expense${i}`;
+    const label = desc || `Additional Expense ${i}`;
+    items.push({
+      id: `addexp${i}`, group: 'Expenses', label, value: `${money(amt)} ${freqLabel(f)}`,
+      source: `deal: ${slot}${d[fp] ? `, ${fp}` : ''}${desc ? `, ${slot}_description` : ''}`,
+      note: d[fp] ? undefined : 'No frequency set in HubSpot (assumed monthly).',
+      apply: s => {
+        // Replace whatever line came from this slot before, or one with the same name.
+        const prev = (s.expenses || []).find(e => !e.managed && e.hubspotSlot === slot);
+        return upsertExpense(s, { name: label, amount: amt, frequency: f, category: 'Other', hubspotSlot: slot }, [`additional expense ${i}`, ...(prev ? [prev.name] : [])]);
+      },
+    });
+  }
   exp('gym', 'Gym', 'gym', 'gym_frequency', 'monthly', 'Soft Expenses');
   exp('subs', 'Subs', 'subscriptions', 'subscriptions_frequency', 'monthly', 'Hard Expenses', ['subscriptions']);
   // Any other "<X>" + "<X> Frequency" pairs added in HubSpot later.
@@ -208,6 +232,7 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   ins('life', 'Life insurance', 'life_insurance', 'life_insurance_frequency', (s, a, f) => setInsurance(s, 'life', a, f));
   ins('incomeprot', 'Income protection', 'income_protection', 'income_protection_frequency', (s, a, f) => setInsurance(s, 'income', a, f));
   ins('pet', 'Pet insurance', 'pet_insurance', 'pet_insurance_frequency', (s, a, f) => setInsurance(s, 'pet', a, f));
+  ins('otherins', 'Other insurance', 'other_insurance', 'other_insurance_frequency', (s, a, f) => setInsurance(s, 'other', a, f));
   const carInsNew = n(d.car_insurance) !== null;
   ins('carins', 'Car insurance', carInsNew ? 'car_insurance' : 'motor_vehicle_insurance_amount', carInsNew ? 'car_insurance_frequency' : 'motor_vehicle_frequency',
     (s, a, f) => ({ ...s, carSetup: { ...(s.carSetup ?? DEFAULT_CAR_SETUP), insurance: { amount: a, frequency: f } } }));
@@ -278,7 +303,7 @@ export const FETCHED_FIELDS: Record<string, (s: AppState) => string | number | n
   phone: s => s.clientPhone, email: s => s.clientEmail, kids: s => s.numberOfKids, lender: s => s.currentLender,
   loanAmount: s => s.loan?.amount, rate: s => s.loan?.interestRate, repayment: s => s.loan?.repayment,
   offset: s => s.loan?.offsetBalance, propertyValue: s => s.loan?.propertyValue, term: s => s.loan?.loanTerm, crownRate: s => s.crownMoneyInterestRate, buffer: s => s.crownBuffer ?? 0,
-  health: insVal('health'), house: insVal('house'), life: insVal('life'), incomeprot: insVal('income'), pet: insVal('pet'),
+  health: insVal('health'), house: insVal('house'), life: insVal('life'), incomeprot: insVal('income'), pet: insVal('pet'), otherins: insVal('other'),
   carins: s => s.carSetup?.insurance.amount, carmaint: s => s.carSetup?.maintenance.amount, carrego: s => s.carSetup?.rego.amount,
 };
 

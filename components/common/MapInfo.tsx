@@ -48,6 +48,7 @@ const MapInfo: React.FC<{ props: PropPair | null | undefined; label?: string; cl
               {props!.freq
                 ? <code className="mt-1 block rounded bg-[var(--input-bg-color)] px-1.5 py-1 font-mono text-[11px]">{props!.freq} <span className="font-sans text-[var(--text-color-muted)]">(frequency)</span></code>
                 : props!.unit && <span className="mt-1 block text-[var(--text-color-muted)]">No frequency field: sent as a {props!.unit === 'weekly' ? 'weekly' : 'monthly'} amount.</span>}
+              {props!.desc && <code className="mt-1 block rounded bg-[var(--input-bg-color)] px-1.5 py-1 font-mono text-[11px]">{props!.desc} <span className="font-sans text-[var(--text-color-muted)]">(line name)</span></code>}
             </>
           ) : (
             <span className="block text-amber-700">No HubSpot property of its own. On Upload Record it goes into "OODC Latest Scenario Info" and the all-fields note on the deal.</span>

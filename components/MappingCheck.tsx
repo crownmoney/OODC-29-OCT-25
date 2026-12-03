@@ -18,7 +18,7 @@ const GROUP_INFO: Record<MapGroup, { icon: React.ElementType; blurb: string; ton
   'Every upload': { icon: UploadCloud, blurb: 'Written to the deal every time Upload Record is clicked.', tone: 'bg-slate-50 text-slate-700 border-slate-200' },
 };
 
-const propText = (r: MapRow) => (r.props ? [r.props.amount, r.props.freq].filter(Boolean).join(' + ') : r.suggested ? `NOT CREATED YET (suggested: ${r.suggested})` : 'NO PROPERTY');
+const propText = (r: MapRow) => (r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : r.suggested ? `NOT CREATED YET (suggested: ${r.suggested})` : 'NO PROPERTY');
 
 const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: AppState }> = ({ isOpen, onClose, appState }) => {
   const [filter, setFilter] = useState<'all' | 'mapped' | 'unmapped'>('all');
@@ -99,7 +99,7 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
                           </td>
                           <td className="px-3 py-2 text-[var(--text-color)]">{r.value}</td>
                           <td className="px-3 py-2">
-                            {r.props ? <code className="font-mono text-xs text-sky-700">{r.props.amount}{r.props.freq ? <><br />{r.props.freq}</> : null}</code>
+                            {r.props ? <code className="font-mono text-xs text-sky-700">{r.props.amount}{r.props.freq ? <><br />{r.props.freq}</> : null}{r.props.desc ? <><br />{r.props.desc}</> : null}</code>
                               : r.suggested ? <><span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Not created yet</span><span className="mt-1 block text-[11px] text-[var(--text-color-muted)]">Will be: <strong className="text-[var(--text-color)]">{r.suggested}</strong></span></>
                               : r.key.startsWith('none:') ? <span className="text-[11px] text-[var(--text-color-muted)]">{r.note}</span>
                               : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">No property</span>}

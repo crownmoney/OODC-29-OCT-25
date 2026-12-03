@@ -1,6 +1,6 @@
 import { AppState, Frequency } from '../types';
 import { realProperties } from './sampleData';
-import { INSURANCE_PROPS, expenseProps, incomeSlots } from './hubspotMap';
+import { INSURANCE_PROPS, expenseSlots, incomeSlots } from './hubspotMap';
 
 // Plain-text summary for the HubSpot deal property "OODC Latest Scenario Info"
 // (oodc_latest_scenario_info). It holds what has no HubSpot field of its own:
@@ -16,6 +16,7 @@ const auDate = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 1
 
 export const buildScenarioInfo = (s: AppState): string => {
   const slots = incomeSlots(s);
+  const eSlots = expenseSlots(s);
   const out: string[] = [];
   const section = (title: string, lines: string[]) => {
     if (lines.length) out.push('', title, ...lines.map(l => `- ${l}`));
@@ -40,7 +41,7 @@ export const buildScenarioInfo = (s: AppState): string => {
     .map(i => `${i.name || 'Income'}: ${money(i.amount)} a ${per[i.frequency] ?? i.frequency}`));
 
   section('OTHER EXPENSES (no HubSpot field)', (s.expenses || [])
-    .filter(e => !e.managed && e.amount > 0 && !expenseProps(e.name))
+    .filter(e => !e.managed && e.amount > 0 && !eSlots.has(e.id))
     .map(e => `${e.name || 'Expense'} (${e.category}): ${money(e.amount)} a ${per[e.frequency] ?? e.frequency}`));
 
   section('OTHER INSURANCE (no HubSpot field)', (s.insurances || [])
