@@ -13,8 +13,8 @@ const GROUP_INFO: Record<MapGroup, { icon: React.ElementType; blurb: string; ton
   'Expenses': { icon: ShoppingCart, blurb: 'Food, fun & fuel, hard, soft and other expense lines.', tone: 'bg-violet-50 text-violet-800 border-violet-200' },
   'Car & insurance': { icon: Car, blurb: 'Car section and the optional Insurance section.', tone: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
   'Other debts to consolidate': { icon: CreditCard, blurb: 'Credit cards, car loans and personal loans from the Current Loan tab.', tone: 'bg-rose-50 text-rose-800 border-rose-200' },
-  'Future changes': { icon: CalendarClock, blurb: 'Planned income/expense changes and one-off amounts.', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
-  'Investment properties': { icon: Building2, blurb: 'Each property from the Investments tab.', tone: 'bg-teal-50 text-teal-800 border-teal-200' },
+  'Future changes': { icon: CalendarClock, blurb: 'Planned income/expense changes and one-off amounts. Written as a summary into OODC Additional Notes.', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
+  'Investment properties': { icon: Building2, blurb: 'Each property from the Investments tab. Written as a summary into OODC Additional Notes.', tone: 'bg-teal-50 text-teal-800 border-teal-200' },
   'Every upload': { icon: UploadCloud, blurb: 'Written to the deal every time Upload Record is clicked.', tone: 'bg-slate-50 text-slate-700 border-slate-200' },
 };
 
@@ -106,7 +106,7 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
                             {r.note && !r.suggested && !r.key.startsWith('none:') && <p className="mt-1 text-[11px] text-[var(--text-color-muted)]">{r.note}</p>}
                           </td>
                           <td className="px-3 py-2 font-mono text-[11px] text-[var(--text-color)]">
-                            {Object.keys(r.write).length ? Object.entries(r.write).map(([k, v]) => <div key={k}>{k} = {v}</div>)
+                            {Object.keys(r.write).length ? Object.entries(r.write).map(([k, v]) => <div key={k} className={v.includes('\n') ? 'whitespace-pre-wrap' : ''}>{k} = {v.includes('\n') ? <><br />{v}</> : v}</div>)
                               : <span className={`font-sans ${r.skip?.includes('sample') ? 'font-semibold text-amber-700' : 'text-[var(--text-color-muted)]'}`}>{r.skip ?? (r.props ? 'not sent (no value)' : 'goes into OODC Latest Scenario Info + note')}</span>}
                           </td>
                         </tr>,

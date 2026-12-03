@@ -34,7 +34,6 @@ const FHC_PROPS: Record<string, [string, string | null]> = {
   'food': ['food', 'food_frequency'], 'fuel': ['fuel', 'fuel_frequency'], 'fun': ['fun', 'fun_frequency'],
   'holidays': ['holidays', 'holidays_frequency'], 'holiday': ['holidays', 'holidays_frequency'],
   'misc': ['misc', 'misc_frequency'], 'gifts': ['gifts', 'gifts_frequency'], 'clothes': ['clothes', 'clothes_frequency'], 'clothing': ['clothes', 'clothes_frequency'],
-  'other insurance': ['other_insurance', 'other_insurance_frequency'],
   'rates': ['rates', 'rates_frequency'], 'gas': ['gas', 'gas_frequency'],
   'elec': ['electricity', 'electricity_frequency'], 'electricity': ['electricity', 'electricity_frequency'],
   'water': ['water', 'water_frequency'],

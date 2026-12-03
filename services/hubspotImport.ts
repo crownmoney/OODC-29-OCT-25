@@ -232,7 +232,8 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   ins('life', 'Life insurance', 'life_insurance', 'life_insurance_frequency', (s, a, f) => setInsurance(s, 'life', a, f));
   ins('incomeprot', 'Income protection', 'income_protection', 'income_protection_frequency', (s, a, f) => setInsurance(s, 'income', a, f));
   ins('pet', 'Pet insurance', 'pet_insurance', 'pet_insurance_frequency', (s, a, f) => setInsurance(s, 'pet', a, f));
-  ins('otherins', 'Other insurance', 'other_insurance', 'other_insurance_frequency', (s, a, f) => setInsurance(s, 'other', a, f));
+  // Other Insurance Frequency is a read-only sync field in HubSpot; the app always sends Other Insurance as a monthly amount.
+  { const oi = n(d.other_insurance); if (oi !== null) items.push({ id: 'otherins', group: 'Expenses', label: 'Other insurance', value: `${money(oi)} a month`, source: 'deal: other_insurance', apply: s => setInsurance(s, 'other', oi, 'monthly') }); }
   const carInsNew = n(d.car_insurance) !== null;
   ins('carins', 'Car insurance', carInsNew ? 'car_insurance' : 'motor_vehicle_insurance_amount', carInsNew ? 'car_insurance_frequency' : 'motor_vehicle_frequency',
     (s, a, f) => ({ ...s, carSetup: { ...(s.carSetup ?? DEFAULT_CAR_SETUP), insurance: { amount: a, frequency: f } } }));
@@ -276,6 +277,7 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   ref('savings', 'Savings', 'total_savings', m);
   ref('othexp', 'Other expenses (notes)', 'other_expenses_text');
   ref('oodcinfo', 'OODC Latest Scenario Info (last upload)', 'oodc_latest_scenario_info');
+  ref('oodcaddnotes', 'OODC Additional Notes (future changes, one-offs, investment properties)', 'oodc_additional_notes');
   ref('totexp', 'Total monthly expenses in HubSpot', 'total_monthly_expenses__current_', m);
 
   // Say where note-sourced values came from.

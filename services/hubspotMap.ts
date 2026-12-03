@@ -2,6 +2,7 @@ import { AppState, Frequency } from '../types';
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
 import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome, realProperties } from './sampleData';
 import { crownBuffer } from './buffer';
+import { ADDITIONAL_NOTES_PROP, buildAdditionalNotes } from './additionalNotes';
 
 // ONE place that says which HubSpot DEAL property each calculator field is
 // fetched from AND written back to on Upload Record. Used by the (i) info
@@ -88,7 +89,8 @@ addExp(['health insurance', 'health ins', 'private health'], 'health_insurance',
 addExp(['life insurance', 'life ins'], 'life_insurance', 'life_insurance_frequency');
 addExp(['pet insurance', 'pet ins'], 'pet_insurance', 'pet_insurance_frequency');
 addExp(['income protection'], 'income_protection', 'income_protection_frequency');
-addExp(['other insurance', 'other ins'], 'other_insurance', 'other_insurance_frequency');
+// Other Insurance Frequency is a read-only sync field in HubSpot, so Other Insurance is sent as a monthly amount.
+addExp(['other insurance', 'other ins'], 'other_insurance', undefined, 'monthly');
 
 /** Additional Expense 1-5: lines with no property of their own fill these in order; the line's name goes into the Description. */
 export const ADDITIONAL_EXPENSES: PropPair[] = [1, 2, 3, 4, 5].map(i => ({ amount: `additional_expense${i}`, freq: `additional_expense${i}_frequency`, desc: `additional_expense${i}_description` }));
@@ -190,7 +192,7 @@ export const INSURANCE_PROPS: Record<string, PropPair> = {
   life: { amount: 'life_insurance', freq: 'life_insurance_frequency' },
   income: { amount: 'income_protection', freq: 'income_protection_frequency' },
   pet: { amount: 'pet_insurance', freq: 'pet_insurance_frequency' },
-  other: { amount: 'other_insurance', freq: 'other_insurance_frequency' },
+  other: { amount: 'other_insurance', unit: 'monthly' },
 };
 export const CAR_PROPS: Record<'maintenance' | 'insurance' | 'rego', PropPair> = {
   maintenance: { amount: 'car_maintenance', freq: 'car_maintenance_frequency' },
@@ -321,14 +323,21 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   }
 
   // --- Debts, future changes and investment properties ---------------------
-  // No HubSpot properties yet: listed field by field with the property each
-  // will use once created; until then they go into OODC Latest Scenario Info.
+  // Debts: no HubSpot properties yet, listed with the property each will use
+  // once created. Future changes, one-off amounts and investment properties
+  // have no individual properties by design: they are written as a readable
+  // summary into "OODC Additional Notes" (plus Scenario Info and the note).
   const SCEN = 'goes into OODC Latest Scenario Info + note';
   const PENDING = 'No HubSpot property yet. Until it exists this goes into OODC Latest Scenario Info and the deal note.';
   const date = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10).split('-').reverse().join('/') : d || '—');
-  const detail = (group: MapGroup, item: string, key: string, label: string, value: string, suggested: string | null) =>
+  const detail = (group: MapGroup, item: string, key: string, label: string, value: string, suggested: string | null) => {
+    if (group !== 'Other debts to consolidate') {
+      rows.push({ key, section: group, group, item, label, value, props: { amount: ADDITIONAL_NOTES_PROP }, write: {}, skip: 'written into OODC Additional Notes (summary)' });
+      return;
+    }
     rows.push({ key, section: group, group, item, label, value, props: null, write: {}, skip: suggested ? SCEN : 'goes into OODC Latest Scenario Info + note (no slot left)',
       suggested: suggested ?? undefined, note: suggested ? PENDING : 'More items than suggested HubSpot slots; this one stays in OODC Latest Scenario Info.' });
+  };
   const none = (group: MapGroup, text: string) => rows.push({ key: `none:${group}`, section: group, group, label: 'None entered', value: '—', props: null, write: {}, skip: '—', note: text });
 
   const debts = (s.otherDebts || []).filter(d => d.amount || d.name);
@@ -359,7 +368,7 @@ export const buildMapRows = (s: AppState): MapRow[] => {
     detail(g, item, k + 'amt', 'Amount', money(Math.abs(x.amount)), slot ? `Future Lump Sum ${n} Amount` : null);
     detail(g, item, k + 'date', 'Date', date(x.date), slot ? `Future Lump Sum ${n} Date` : null);
   });
-  if (!changes.length && !lumps.length) none('Future changes', 'Income/expense changes will map to Future Change 1–3 (Description, Type, Amount + Frequency, Start/End Date); one-off amounts to Future Lump Sum 1–2.');
+  if (!changes.length && !lumps.length) none('Future changes', 'Income/expense changes and one-off amounts are written as a summary into OODC Additional Notes (oodc_additional_notes).');
 
   const allProps = s.investmentProperties || [];
   const realIps = realProperties(allProps);
@@ -382,11 +391,15 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   });
   const placeholders = allProps.length - realIps.length;
   if (placeholders) rows.push({ key: 'ip:placeholder', section: 'Investment properties', group: 'Investment properties', label: 'Blank "New Property"', value: `${placeholders} placeholder${placeholders > 1 ? 's' : ''}`, props: null, write: {}, skip: 'not sent (placeholder)', note: 'Still the untouched "Add Property" starting figures, so it is not uploaded anywhere.' });
-  if (!realIps.length) none('Investment properties', 'Each property will map to Investment Property 1–2: Address, Future Purchase, Value, Loan Amount, Offset, Interest Rate, Loan Term, Loan Start Date, Repayment (+ Frequency, Type), Rent (+ Frequency), Expenses.');
+  if (!realIps.length) none('Investment properties', 'Each property (address, value, loan, rate, repayment, rent, expenses) is written as a summary into OODC Additional Notes (oodc_additional_notes).');
 
   // Always written on Upload Record
   rows.push({ key: 'meta:scenario', section: 'Every upload', label: 'OODC Latest Scenario Info', value: 'Summary of everything above with no property of its own',
     props: { amount: SCENARIO_INFO_PROP }, write: {}, skip: 'written on every upload' });
+  const addNotes = buildAdditionalNotes(s);
+  rows.push({ key: 'meta:addnotes', section: 'Every upload', label: 'OODC Additional Notes', value: 'Future changes, one-off amounts and investment properties',
+    props: { amount: ADDITIONAL_NOTES_PROP }, write: addNotes ? { [ADDITIONAL_NOTES_PROP]: addNotes } : {},
+    skip: addNotes ? undefined : 'not sent (none entered: HubSpot value kept)', note: 'A readable summary, written when the calculator has any of these.' });
   rows.push({ key: 'meta:note', section: 'Every upload', label: 'Crown Money deal note', value: 'All details, in sections', props: null, write: {}, skip: 'added on every upload',
     note: 'A note on the deal with every field, its value, its HubSpot property and whether it was saved.' });
   for (const r of rows) {
