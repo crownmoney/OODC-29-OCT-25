@@ -125,7 +125,7 @@ const IncomeExpensesPrint: React.FC<{ appState: AppState }> = ({ appState }) => 
         <div className="card"><span>Total income</span><b>{money(totalIncome)}</b> a month</div>
         <div className="card"><span>Total expenses</span><b>{money(totalExp)}</b> a month</div>
         <div className="card"><span>Left over (before home loan)</span><b>{money(totalIncome - totalExp)}</b> a month</div>
-        <div className="card flex"><span>Your Flex (General Expenses)</span><b>{money(flex)}</b> a month</div>
+        <div className="card flex"><span>Your Flex</span><b>{money(flex)}</b> a month</div>
       </div>
 
       <footer>
