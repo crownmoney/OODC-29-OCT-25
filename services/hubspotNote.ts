@@ -137,7 +137,7 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): Upl
   const ins = [...(s.insurances ?? DEFAULT_INSURANCES), { name: 'Car Insurance', ...car.insurance }].filter(i => i.amount !== null);
   const blank = exp.filter(e => !e.amount).map(e => e.name).filter(Boolean);
   sections.push({ title: 'Living expenses', subs: [
-    catSub('Food, fun & fuel', 'FFF'), catSub('Hard expenses', 'Hard Expenses'), catSub('Soft expenses', 'Soft Expenses'), catSub('Other', 'Other'),
+    catSub('FFF (food, fuel, fun)', 'FFF'), catSub('Recurring bills', 'Recurring Bills'), catSub('General expenses (in Flex)', 'General Expenses'), catSub('Holidays', 'Holidays'),
     { title: 'Car', rows: [
       carRow('Maintenance', car.maintenance), carRow('Rego', car.rego),
       { label: 'Costs start', value: car.isFuture ? `From ${auDate(car.futureStartDate)}` : 'Now' },

@@ -8,6 +8,8 @@ import { askAI } from '../services/api';
 import HouseholdBenchmarks, { BenchmarkHint } from './HouseholdBenchmarks';
 import { grossFromNet, TAX_YEAR_LABEL } from '../services/tax';
 import CarAndInsurance from './CarAndInsurance';
+import IncomeExpensesPrint, { printIncomeExpenses } from './IncomeExpensesPrint';
+import { CATEGORY_INFO, EXPENSE_CATEGORIES } from '../services/expenseCategories';
 import { routeToManaged, syncManagedItems } from '../services/managedExpenses';
 import Modal from './common/Modal';
 import { AppState, IncomeItem, ExpenseItem, FutureChange, FutureLumpSum, LoanDetails, LoanSummary } from '../types';
@@ -218,7 +220,7 @@ const FutureChangesSection: React.FC<FutureChangesSectionProps> = React.memo(({ 
                 if (change.managed) {
                     return (
                         <div key={change.id} className="p-3 rounded-lg border border-dashed border-[var(--border-color)] text-sm text-[var(--text-color-muted)] print:hidden">
-                            <span className="font-semibold text-[var(--text-color)]">{change.description}</span>: {formatCurrency(change.changeAmount)}/month from {formatDateForDisplay(change.startDate)}. Edit in Hard Expenses › Car.
+                            <span className="font-semibold text-[var(--text-color)]">{change.description}</span>: {formatCurrency(change.changeAmount)}/month from {formatDateForDisplay(change.startDate)}. Edit in Recurring Bills › Car.
                         </div>
                     );
                 }
@@ -537,7 +539,7 @@ const FutureLumpSumSection: React.FC<FutureLumpSumSectionProps> = React.memo(({ 
                 if (lump.managed) {
                     return (
                         <div key={lump.id} className="p-3 rounded-lg border border-dashed border-[var(--border-color)] text-sm text-[var(--text-color-muted)] print:hidden">
-                            <span className="font-semibold text-[var(--text-color)]">{lump.description}</span>: {new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(lump.amount)} on {formatDateForDisplay(lump.date)}. Edit in Hard Expenses › Car.
+                            <span className="font-semibold text-[var(--text-color)]">{lump.description}</span>: {new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(lump.amount)} on {formatDateForDisplay(lump.date)}. Edit in Recurring Bills › Car.
                         </div>
                     );
                 }
@@ -996,7 +998,7 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
 
   const inputClasses = "bg-[var(--input-bg-color)] p-2 rounded border border-[var(--input-border-color)] focus:outline-none focus:ring-2 focus:ring-[var(--input-border-focus-color)]";
   
-  const expenseCategories: ExpenseItem['category'][] = ['FFF', 'Hard Expenses', 'Soft Expenses', 'Other'];
+  const expenseCategories: ExpenseItem['category'][] = [...EXPENSE_CATEGORIES];
 
   const incomeMap = incomeSlots(appState);
   const expenseMap = expenseSlots(appState);
@@ -1171,32 +1173,36 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
                         Paste Expenses
                     </button>
+                    <button
+                        onClick={printIncomeExpenses}
+                        title="Opens the print dialog: choose 'Save as PDF' to send to the client"
+                        className="px-3 py-1.5 text-xs font-bold text-[var(--title-color)] bg-[var(--title-color)]/10 rounded-lg border border-[var(--title-color)]/20 hover:bg-[var(--title-color)] hover:text-white transition-all print:hidden uppercase tracking-widest flex items-center gap-2"
+                    >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                        Print / PDF
+                    </button>
+                    <IncomeExpensesPrint appState={appState} />
                     {/* Import JSON button is hidden as requested */}
                 </div>
             </div>
         }>
             <BenchmarkHint appState={appState} kind="total" />
-            <h4 className="text-md font-semibold text-[var(--text-color-muted)] mt-4 mb-2 print:text-black">FFF (Food, Fun, Fuel)</h4>
-            <BenchmarkHint appState={appState} kind="fff" />
-            <div className="text-xs text-[var(--text-color-muted)] mb-1">e.g. Food expenses, dining out, vehicle fuel, entertainment</div>
-            <div className="space-y-2">{renderExpenseRows('FFF')}</div>
-            <button onClick={() => addListItem(expenses, (l) => setAppState(s => ({...s, expenses: l})), {name: '', amount: 0, category: 'FFF', frequency: 'weekly'})} className="mt-2 text-sm text-[var(--title-color)] hover:opacity-80 transition-opacity font-semibold print:hidden">+ Add FFF</button>
-            
-            <h4 className="text-md font-semibold text-[var(--text-color-muted)] mt-4 mb-2 print:text-black">Hard Expenses</h4>
-            <div className="text-xs text-[var(--text-color-muted)] mb-2">e.g. Utilities, insurances, council rates, body corporate</div>
-            <div className="space-y-2">{renderExpenseRows('Hard Expenses')}</div>
-            <button onClick={() => addListItem(expenses, (l) => setAppState(s => ({...s, expenses: l})), {name: '', amount: 0, category: 'Hard Expenses', frequency: 'monthly'})} className="mt-2 text-sm text-[var(--title-color)] hover:opacity-80 transition-opacity font-semibold print:hidden">+ Add Hard Expense</button>
-            <CarAndInsurance appState={appState} setAppState={setAppState} />
-
-            <h4 className="text-md font-semibold text-[var(--text-color-muted)] mt-4 mb-2 print:text-black">Soft Expenses</h4>
-            <div className="text-xs text-[var(--text-color-muted)] mb-1">e.g. Holidays, clothing, gifts, medical, education</div>
-            <div className="space-y-2">{renderExpenseRows('Soft Expenses')}</div>
-            <button onClick={() => addListItem(expenses, (l) => setAppState(s => ({...s, expenses: l})), {name: '', amount: 0, category: 'Soft Expenses', frequency: 'monthly'})} className="mt-2 text-sm text-[var(--title-color)] hover:opacity-80 transition-opacity font-semibold print:hidden">+ Add Soft Expense</button>
-            
-            <h4 className="text-md font-semibold text-[var(--text-color-muted)] mt-4 mb-2 print:text-black">Other</h4>
-            <div className="text-xs text-[var(--text-color-muted)] mb-2">e.g. Any other recurring expenses not covered above</div>
-            <div className="space-y-2">{renderExpenseRows('Other')}</div>
-            <button onClick={() => addListItem(expenses, (l) => setAppState(s => ({...s, expenses: l})), {name: '', amount: 0, category: 'Other', frequency: 'monthly'})} className="mt-2 text-sm text-[var(--title-color)] hover:opacity-80 transition-opacity font-semibold print:hidden">+ Add Other</button>
+            {EXPENSE_CATEGORIES.map(cat => {
+              const info = CATEGORY_INFO[cat];
+              return (
+                <React.Fragment key={cat}>
+                  <h4 className="text-md font-semibold text-[var(--text-color-muted)] mt-4 mb-1 print:text-black flex flex-wrap items-center gap-2">
+                    {info.title}
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold normal-case ${info.inFlex ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{info.inFlex ? 'In Flex' : 'Not in Flex'}</span>
+                  </h4>
+                  {cat === 'FFF' && <BenchmarkHint appState={appState} kind="fff" />}
+                  <div className="text-xs text-[var(--text-color-muted)] mb-2">{info.hint}{cat === 'Recurring Bills' ? '. Car insurance and rego below count here; car maintenance counts in General Expenses.' : ''}</div>
+                  <div className="space-y-2">{renderExpenseRows(cat)}</div>
+                  <button onClick={() => addListItem(expenses, (l) => setAppState(s => ({...s, expenses: l})), {name: '', amount: 0, category: cat, frequency: info.defaultFreq})} className="mt-2 text-sm text-[var(--title-color)] hover:opacity-80 transition-opacity font-semibold print:hidden">+ {info.add}</button>
+                  {cat === 'Recurring Bills' && <CarAndInsurance appState={appState} setAppState={setAppState} />}
+                </React.Fragment>
+              );
+            })}
         </Card>
         <Card title="Income & Expenses Notes">
             <textarea
@@ -1260,7 +1266,7 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
 
                             return (
                                 <div key={category} className="pl-2 pb-2">
-                                    <h5 className="font-semibold text-[var(--text-color)] text-left mb-1 capitalize">{category.replace(' Expenses', '')}</h5>
+                                    <h5 className="font-semibold text-[var(--text-color)] text-left mb-1 ">{CATEGORY_INFO[category as keyof typeof CATEGORY_INFO]?.title ?? category}{CATEGORY_INFO[category as keyof typeof CATEGORY_INFO]?.inFlex ? ' · in Flex' : ''}</h5>
                                     {(categoryExpenses || []).map(exp => {
                                         const monthlyAmount = getMonthlyAmount(exp.amount, exp.frequency);
                                         return (
@@ -1282,7 +1288,7 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
                     </div>
                     <div className="flex justify-between items-center p-2 rounded-lg mt-2" style={{ backgroundColor: 'var(--color-negative-bg)' }}>
                         <span className="font-medium flex items-center gap-1" style={{ color: 'var(--color-negative-text)' }}>Total Monthly Living Expenses
-                            <Tooltip text="The sum of all monthly FFF, Hard, Soft, and Other expenses.">
+                            <Tooltip text="The sum of all monthly FFF, Recurring Bills, General Expenses and Holidays.">
                                 <InfoIcon className="h-4 w-4 cursor-pointer text-white/70 hover:text-white"/>
                             </Tooltip>
                         </span>

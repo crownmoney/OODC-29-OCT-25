@@ -1,4 +1,5 @@
 import { AppState, CarSetup, ExpenseItem, Frequency, FutureChange, FutureLumpSum, InsuranceItem } from '../types';
+import { categoryFor } from './expenseCategories';
 import { getMonthlyAmount } from '../hooks/useMortgageCalculations';
 
 // The Car and Insurance sections on the Income & Expenses tab are the source
@@ -50,7 +51,7 @@ export const syncManagedItems = (state: AppState): AppState => {
       CAR_FIELDS.forEach(({ field, name, id }) => {
         const cost = car[field];
         if (cost.amount !== null) {
-          expenses.push({ id, name, amount: cost.amount, frequency: cost.frequency, category: 'Hard Expenses', managed: 'car' });
+          expenses.push({ id, name, amount: cost.amount, frequency: cost.frequency, category: categoryFor(name), managed: 'car' });
         }
       });
     } else {
@@ -93,7 +94,7 @@ export const syncManagedItems = (state: AppState): AppState => {
         name: ins.name,
         amount: ins.amount,
         frequency: ins.frequency,
-        category: 'Hard Expenses',
+        category: 'Recurring Bills',
         managed: 'insurance',
       });
     }

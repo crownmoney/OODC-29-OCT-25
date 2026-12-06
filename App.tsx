@@ -37,6 +37,7 @@ import Assistant from './components/Assistant';
 import AICommandCenter from './components/AICommandCenter';
 import { useDebounce } from './hooks/useDebounce';
 import Card from './components/common/Card';
+import { categoryFor, isCategory, migrateExpenseCategories } from './services/expenseCategories';
 
 const lightPalette = {
     '--bg-color': '#F8F8F8',
@@ -125,19 +126,19 @@ export const initialAppState: AppState = {
     { id: 1, name: 'Food', amount: 200, category: 'FFF', frequency: 'weekly' },
     { id: 2, name: 'Fun', amount: 125, category: 'FFF', frequency: 'weekly' },
     { id: 3, name: 'Fuel', amount: 75, category: 'FFF', frequency: 'weekly' },
-    { id: 4, name: 'Holidays', amount: 3000, category: 'Soft Expenses', frequency: 'annually' },
-    { id: 5, name: 'MISC', amount: 200, category: 'Soft Expenses', frequency: 'monthly' },
-    { id: 6, name: 'Gifts', amount: 500, category: 'Soft Expenses', frequency: 'annually' },
-    { id: 19, name: 'Clothes', amount: 100, category: 'Soft Expenses', frequency: 'monthly' },
-    { id: 7, name: 'Gas etc', amount: 300, category: 'Hard Expenses', frequency: 'quarterly' },
-    { id: 9, name: 'Phone etc', amount: 150, category: 'Hard Expenses', frequency: 'monthly' },
-    { id: 12, name: 'School/Education', amount: 0, category: 'Hard Expenses', frequency: 'annually' },
-    { id: 13, name: 'Childcare', amount: 0, category: 'Hard Expenses', frequency: 'fortnightly' },
-    { id: 14, name: 'Rates', amount: 500, category: 'Hard Expenses', frequency: 'quarterly' },
-    { id: 15, name: 'Debt Repay', amount: 0, category: 'Hard Expenses', frequency: 'monthly' },
-    { id: 16, name: 'Subs', amount: 50, category: 'Hard Expenses', frequency: 'monthly' },
-    { id: 17, name: 'Rent', amount: 0, category: 'Hard Expenses', frequency: 'weekly' },
-    { id: 18, name: 'Kids Activities', amount: 0, category: 'Hard Expenses', frequency: 'annually' },
+    { id: 4, name: 'Holidays', amount: 3000, category: 'Holidays', frequency: 'annually' },
+    { id: 5, name: 'MISC', amount: 200, category: 'General Expenses', frequency: 'monthly' },
+    { id: 6, name: 'Gifts', amount: 500, category: 'General Expenses', frequency: 'annually' },
+    { id: 19, name: 'Clothes', amount: 100, category: 'General Expenses', frequency: 'monthly' },
+    { id: 7, name: 'Gas etc', amount: 300, category: 'Recurring Bills', frequency: 'quarterly' },
+    { id: 9, name: 'Phone etc', amount: 150, category: 'Recurring Bills', frequency: 'monthly' },
+    { id: 12, name: 'School/Education', amount: 0, category: 'Recurring Bills', frequency: 'annually' },
+    { id: 13, name: 'Childcare', amount: 0, category: 'Recurring Bills', frequency: 'fortnightly' },
+    { id: 14, name: 'Rates', amount: 500, category: 'Recurring Bills', frequency: 'quarterly' },
+    { id: 15, name: 'Debt Repay', amount: 0, category: 'Recurring Bills', frequency: 'monthly' },
+    { id: 16, name: 'Subs', amount: 50, category: 'Recurring Bills', frequency: 'monthly' },
+    { id: 17, name: 'Rent', amount: 0, category: 'Recurring Bills', frequency: 'weekly' },
+    { id: 18, name: 'Kids Activities', amount: 0, category: 'General Expenses', frequency: 'annually' },
   ],
   otherDebts: [],
   futureChanges: [],
@@ -448,9 +449,8 @@ const App: React.FC = () => {
         const parsedState = JSON.parse(savedState);
         if (parsedState.expenses && Array.isArray(parsedState.expenses)) {
             parsedState.expenses.forEach((exp: ExpenseItem) => {
-                if ((exp.category as any) === 'Discretionary') {
-                    exp.category = 'Soft Expenses';
-                }
+                // Old sections (Hard / Soft / Other / Discretionary) -> new ones.
+                if (!isCategory(exp.category)) exp.category = categoryFor(exp.name, exp.category);
             });
         }
         if (parsedState.futureLumpSums && Array.isArray(parsedState.futureLumpSums)) {
@@ -471,6 +471,15 @@ const App: React.FC = () => {
     return initialAppState;
   });
   
+  // Pasted, imported or loaded expenses that still use the old section names are moved into the new sections.
+  useEffect(() => {
+    if ((appState.expenses || []).every(e => isCategory(e.category))) return;
+    setAppState(prev => {
+      const m = migrateExpenseCategories(prev.expenses);
+      return m.changed ? { ...prev, expenses: m.list } : prev;
+    });
+  }, [appState.expenses]);
+
   useEffect(() => {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(appState));
