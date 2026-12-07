@@ -6,6 +6,7 @@ import { SCALAR_PROPS } from '../services/hubspotMap';
 import React, { useState, useEffect } from 'react';
 import { AppState, OtherDebt, Frequency } from '../types';
 import Card from './common/Card';
+import BufferControl from './BufferControl';
 import SliderInput from './common/SliderInput';
 import EditableField from './common/EditableField';
 import { X } from 'lucide-react';
@@ -326,6 +327,9 @@ const Tab1_CurrentLoan: React.FC<Props> = ({ appState, setAppState, calculations
         </Card>
         
         <DebtConsolidationSection appState={appState} setAppState={setAppState} calculations={calculations} setWarningToast={setWarningToast} />
+        <Card title="Emergency buffer (added to the new Crown loan)">
+            <BufferControl appState={appState} setAppState={setAppState} />
+        </Card>
       </div>
 
       {/* Right Column: People & Summary */}

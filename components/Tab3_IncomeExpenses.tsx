@@ -8,7 +8,6 @@ import { askAI } from '../services/api';
 import HouseholdBenchmarks, { BenchmarkHint } from './HouseholdBenchmarks';
 import { grossFromNet, TAX_YEAR_LABEL } from '../services/tax';
 import CarAndInsurance from './CarAndInsurance';
-import BufferControl from './BufferControl';
 import IncomeExpensesPrint, { printIncomeExpenses } from './IncomeExpensesPrint';
 import { CATEGORY_INFO, EXPENSE_CATEGORIES } from '../services/expenseCategories';
 import { routeToManaged, syncManagedItems } from '../services/managedExpenses';
@@ -1204,9 +1203,6 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
                 </React.Fragment>
               );
             })}
-        </Card>
-        <Card title="Emergency buffer (added to the new Crown loan)">
-            <BufferControl appState={appState} setAppState={setAppState} />
         </Card>
         <Card title="Income & Expenses Notes">
             <textarea
