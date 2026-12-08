@@ -58,8 +58,14 @@ const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, on
   const { 
     bankLoanCalculation, crownMoneyLoanCalculation, otherDebtsStatusQuoInterest, 
     totalMonthlyIncome, totalMonthlyExpenses, investmentLoanCalculations,
-    retirementWealthProjection, getMonthlyAmount, bankSurplus
+    retirementWealthProjection, getMonthlyAmount, bankSurplus,
+    crownSurplus, totalMonthlyLivingExpenses, bankInvestmentNetCashflow, crownInvestmentNetCashflow
   } = calculations;
+  // Same view as the Cashflow Summary on Income & Expenses (Strategy / Bank toggle).
+  const isCrownView = (appState.investmentCashflowScenario ?? 'crown') === 'crown';
+  const summaryInvCashflow = isCrownView ? crownInvestmentNetCashflow : bankInvestmentNetCashflow;
+  const summarySurplus = isCrownView ? crownSurplus : bankSurplus;
+  const summaryHomeLoanRepayment = getMonthlyAmount(appState.loan.repayment, appState.loan.frequency);
   
   const handleStateChange = (field: keyof AppState, value: any) => {
     setAppState(prev => ({ ...prev, [field]: value }));
@@ -232,10 +238,14 @@ const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, on
 
             <Card title="Budget Summary">
                 <SummaryItem label="Total Monthly Income" value={formatCurrency(totalMonthlyIncome)} valueClassName="text-[var(--color-positive-text)] print:text-green-700" />
-                <SummaryItem label="Total Monthly Expenses" value={formatCurrency(totalMonthlyExpenses)} valueClassName="text-[var(--color-negative-text)] print:text-red-700" />
+                <SummaryItem label="Total Monthly Living Expenses" value={formatCurrency(totalMonthlyLivingExpenses)} valueClassName="text-[var(--color-negative-text)] print:text-red-700" />
+                {summaryInvCashflow !== 0 && (
+                  <SummaryItem label={`Net Investment Cashflow (${isCrownView ? 'IO @ Crown Rate' : 'Bank Repay'})`} value={formatCurrency(summaryInvCashflow)} valueClassName={summaryInvCashflow > 0 ? 'text-[var(--color-positive-text)] print:text-green-700' : 'text-[var(--color-negative-text)] print:text-red-700'} />
+                )}
+                <SummaryItem label="Home Loan Repayment" value={formatCurrency(summaryHomeLoanRepayment)} valueClassName="text-[var(--color-negative-text)] print:text-red-700" />
                 <div className="flex justify-between py-3 mt-2 rounded-lg px-3 print:bg-blue-100" style={{ backgroundColor: 'var(--color-surplus-bg)'}}>
-                <span className="font-bold text-sm print:text-blue-800" style={{ color: 'var(--color-surplus-text)' }}>Monthly Surplus</span>
-                <span className="font-bold text-sm print:text-blue-800" style={{ color: 'var(--color-surplus-text)' }}>{formatCurrency(bankSurplus)}</span>
+                <span className="font-bold text-sm print:text-blue-800" style={{ color: 'var(--color-surplus-text)' }}>Surplus for Debt Reduction ({isCrownView ? 'Strategy' : 'Bank'})</span>
+                <span className="font-bold text-sm print:text-blue-800" style={{ color: 'var(--color-surplus-text)' }}>{formatCurrency(summarySurplus)}</span>
                 </div>
             </Card>
             
