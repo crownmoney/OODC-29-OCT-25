@@ -12,7 +12,7 @@ const toText = (html: string) =>
     .split("\n").map(l => l.trim()).filter(Boolean).join("\n");
 
 /** Setter note: sequence of (section, label, value) rows from its tables. */
-const setterRows = (html: string) => {
+export const setterRows = (html: string) => {
   const rows: { section: string; label: string; value: string }[] = [];
   let section = "";
   for (const tr of html.match(/<tr[\s\S]*?<\/tr>/gi) ?? []) {

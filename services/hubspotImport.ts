@@ -1,8 +1,8 @@
-import { AppState, ExpenseItem, Frequency, IncomeItem } from '../types';
+import { AppState, ExpenseItem, Frequency, IncomeItem, InvestmentProperty } from '../types';
 
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES, syncManagedItems } from './managedExpenses';
 import { FormNotes, fromFormNotes } from './formNotesParse';
-import { SAMPLE_EXPENSES, SAMPLE_INCOME_NAMES, SAMPLE_LOAN } from './sampleData';
+import { SAMPLE_EXPENSES, SAMPLE_INCOME_NAMES, SAMPLE_LOAN, isPlaceholderProperty } from './sampleData';
 import { categoryFor } from './expenseCategories';
 
 // Maps the fields returned by /api/hubspot-fetch (HubSpot deal fact-find
@@ -23,7 +23,7 @@ export interface HubSpotFetchResult {
 
 export interface ImportItem {
   id: string;
-  group: 'Client' | 'Current loan' | 'Other debts' | 'Income' | 'Expenses' | 'For reference';
+  group: 'Client' | 'Current loan' | 'Other debts' | 'Income' | 'Expenses' | 'Investment properties' | 'For reference';
   label: string;
   value: string;          // display
   source: string;         // HubSpot property name(s)
@@ -265,6 +265,50 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
           interestRate: i >= 0 ? list[i].interestRate : 0, repayment: i >= 0 ? list[i].repayment : 0, frequency: (i >= 0 ? list[i].frequency : 'monthly') as Frequency, remainingTerm: i >= 0 ? list[i].remainingTerm : 0 };
         if (i >= 0) list[i] = item; else list.push(item);
         return { ...s, otherDebts: list };
+      },
+    });
+  }
+
+  // Investment properties (setter note). Rates/expenses not on the form are left for the consultant.
+  for (const ip of fn.ips) {
+    const name = ip.address || `Investment property ${ip.n}`;
+    const rf = freq(ip.rentFreq || '', 'weekly');
+    const pf = freq(ip.repaymentFreq || '', 'monthly');
+    const bits = [ip.value != null && `value ${money(ip.value)}`, ip.loan != null && `loan ${money(ip.loan)}`, ip.rate != null && `${ip.rate}%`,
+      ip.loanType && (ip.loanType === 'IO' ? 'interest only' : 'P&I'), ip.repayment != null && `repay ${money(ip.repayment)} ${freqLabel(pf)}`,
+      ip.rent != null && `rent ${money(ip.rent)} ${freqLabel(rf)}`].filter(Boolean).join(' · ');
+    items.push({
+      id: `ip-${ip.n}`, group: 'Investment properties', label: name, value: bits, source: ip.source,
+      note: 'Property expenses (rates, strata, insurance, agent fees) aren\'t on the setter form; add them on the Investment Properties tab.',
+      apply: s => {
+        const list = [...(s.investmentProperties || [])].filter(p => !isPlaceholderProperty(p));
+        const i = list.findIndex(p => (p as any).hubspotIp === ip.n || ((p.address || p.name || '').trim().toLowerCase() === name.toLowerCase()));
+        const prev = i >= 0 ? list[i] : undefined;
+        const loan = ip.loan ?? prev?.loanAmount ?? 0;
+        const rate = ip.rate ?? prev?.interestRate ?? 0;
+        const loanType = ip.loanType ?? prev?.loanType ?? 'IO';
+        const crownRate = s.crownMoneyInterestRate || rate;
+        const crownRepay = Math.ceil(loan * crownRate / 100 / 12);
+        const today = new Date().toISOString().split('T')[0];
+        const item: InvestmentProperty = {
+          ...(prev ?? { expenses: [], growthRate: undefined, rentalGrowthRate: 3.5, isFuture: false, purchaseDate: today, offsetBalance: 0 }),
+          id: prev?.id ?? Date.now() + ip.n,
+          address: name,
+          propertyValue: ip.value ?? prev?.propertyValue ?? 0,
+          loanAmount: loan, interestRate: rate, loanType,
+          loanTerm: ip.yearsLeft ?? prev?.loanTerm ?? 30,
+          loanStartDate: prev?.loanStartDate ?? today,
+          interestOnlyTerm: prev?.interestOnlyTerm ?? (loanType === 'IO' ? 5 : 0),
+          repayment: ip.repayment ?? prev?.repayment ?? (loanType === 'IO' ? Math.ceil(loan * rate / 100 / 12) : 0),
+          repaymentFrequency: ip.repayment != null ? pf : (prev?.repaymentFrequency ?? 'monthly'),
+          rentalIncome: ip.rent ?? prev?.rentalIncome ?? 0,
+          rentalIncomeFrequency: ip.rent != null ? rf : (prev?.rentalIncomeFrequency ?? 'weekly'),
+          expenses: prev?.expenses ?? [],
+          crownSettings: prev?.crownSettings ?? { loanType: 'IO', repayment: crownRepay, interestOnlyTerm: 30, interestRate: crownRate, repaymentFrequency: 'monthly' },
+        };
+        (item as any).hubspotIp = ip.n;
+        if (i >= 0) list[i] = item; else list.push(item);
+        return { ...s, investmentProperties: list };
       },
     });
   }

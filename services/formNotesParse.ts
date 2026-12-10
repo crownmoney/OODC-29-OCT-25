@@ -11,6 +11,11 @@ export interface FormNotes {
 
 export interface NoteLine { category: 'FFF' | 'Hard Expenses' | 'Soft Expenses' | 'Other'; label: string; amount: number; freq: string }
 export interface NoteDebt { name: string; amount: number }
+/** An investment property from the setter note's "Investment property" section. */
+export interface NoteIP {
+  n: number; address?: string; value?: number; loan?: number; rate?: number; yearsLeft?: number;
+  repayment?: number; repaymentFreq?: string; loanType?: 'IO' | 'P&I'; rent?: number; rentFreq?: string;
+}
 export interface FromNotes {
   /** Deal property name -> value taken from a note. */
   props: Record<string, string>;
@@ -19,6 +24,7 @@ export interface FromNotes {
   /** Health check lines that have no HubSpot property of their own. */
   extraLines: (NoteLine & { source: string })[];
   debts: (NoteDebt & { source: string })[];
+  ips: (NoteIP & { source: string })[];
   person2Name?: string;
   personSource?: string;
 }
@@ -106,9 +112,50 @@ const SETTER: Record<string, Record<string, string>> = {
   'partner and household': { 'kids under 18': 'kids' },
 };
 
+/**
+ * Investment properties from the setter note. One property reads "Value",
+ * "Loan", "Interest rate", ...; more than one may be numbered ("Property 2
+ * value", "IP 2 loan"). Totals and "Count" rows are skipped.
+ */
+export const setterIPs = (rows: { section: string; label: string; value: string }[]): NoteIP[] => {
+  const by = new Map<number, NoteIP & { rentYear?: number; repayMonth?: number }>();
+  let has: boolean | null = null;
+  for (const r of rows) {
+    if (!/investment propert/i.test(r.section)) continue;
+    let lab = r.label.trim().toLowerCase();
+    if (/^has investment propert/.test(lab)) { has = /^y/i.test(r.value); continue; }
+    if (/^(count|total\b)/.test(lab)) continue;
+    let n = 1;
+    const m = lab.match(/^(?:property|ip|investment property)\s*#?(\d+)\s*[:\-–]?\s*/);
+    if (m) { n = Number(m[1]); lab = lab.slice(m[0].length); }
+    const ip = by.get(n) ?? { n };
+    by.set(n, ip);
+    const v = num(r.value);
+    if (/address|suburb|name/.test(lab)) ip.address = ip.address ? `${ip.address}, ${r.value}` : r.value;
+    else if (/^(property )?value/.test(lab)) ip.value = v ?? undefined;
+    else if (/^loan( balance| amount)?$/.test(lab)) ip.loan = v ?? undefined;
+    else if (/interest rate/.test(lab)) ip.rate = v ?? undefined;
+    else if (/years left/.test(lab)) ip.yearsLeft = v ?? undefined;
+    else if (/repayment type|loan type/.test(lab)) ip.loanType = /interest/i.test(r.value) ? 'IO' : 'P&I';
+    else if (/repayment a month/.test(lab)) ip.repayMonth = v ?? undefined;
+    else if (/repayment amount/.test(lab)) ip.repayment = v ?? undefined;
+    else if (/repayment freq/.test(lab)) ip.repaymentFreq = r.value;
+    else if (/rent a year/.test(lab)) ip.rentYear = v ?? undefined;
+    else if (/rent amount/.test(lab)) ip.rent = v ?? undefined;
+    else if (/rent freq/.test(lab)) ip.rentFreq = r.value;
+  }
+  if (has === false) return [];
+  return [...by.values()].map(({ rentYear, repayMonth, ...ip }) => {
+    if (ip.rent == null && rentYear != null) { ip.rent = rentYear; ip.rentFreq = 'annually'; }
+    if (ip.repayment == null && repayMonth != null) { ip.repayment = repayMonth; ip.repaymentFreq = 'monthly'; }
+    else if (ip.repayment != null && !ip.repaymentFreq && repayMonth != null) { ip.repayment = repayMonth; ip.repaymentFreq = 'monthly'; }
+    return ip;
+  }).filter(ip => ip.value || ip.loan || ip.rent).sort((a, b) => a.n - b.n);
+};
+
 /** Builds note-sourced values. `has(prop)` says whether the deal already has that field filled. */
 export const fromFormNotes = (notes: FormNotes | null | undefined, has: (prop: string) => boolean): FromNotes => {
-  const out: FromNotes = { props: {}, source: {}, extraLines: [], debts: [] };
+  const out: FromNotes = { props: {}, source: {}, extraLines: [], debts: [], ips: [] };
   if (!notes) return out;
   const set = (prop: string, value: string | number, src: string) => {
     if (has(prop) || prop in out.props) return;
@@ -132,6 +179,7 @@ export const fromFormNotes = (notes: FormNotes | null | undefined, has: (prop: s
         if (amount) out.debts.push({ name: dm[1].replace(/^./, c => c.toUpperCase()), amount, source: src });
       }
     }
+    out.ips = setterIPs(notes.setter.rows).map(ip => ({ ...ip, source: src }));
   }
 
   // Financial health check note: incomes and every expense line
