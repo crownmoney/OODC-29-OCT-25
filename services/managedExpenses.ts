@@ -1,3 +1,4 @@
+import { managedTarget } from './expenseDedupe';
 import { AppState, CarSetup, ExpenseItem, Frequency, FutureChange, FutureLumpSum, InsuranceItem } from '../types';
 import { categoryFor } from './expenseCategories';
 import { getMonthlyAmount } from '../hooks/useMortgageCalculations';
@@ -105,35 +106,13 @@ export const syncManagedItems = (state: AppState): AppState => {
 
 // Routes a pasted/imported expense into the Car or Insurance section when its
 // name clearly matches one of those fields, so it isn't counted twice.
-const CAR_NAME_MATCHERS: [RegExp, 'maintenance' | 'insurance' | 'rego'][] = [
-  [/car.*(maint|servic|repair)/i, 'maintenance'],
-  [/car.*insur|insur.*car|vehicle.*insur/i, 'insurance'],
-  [/rego|registration/i, 'rego'],
-];
-const INSURANCE_NAME_MATCHERS: [RegExp, InsuranceItem['key']][] = [
-  [/health/i, 'health'],
-  [/(house|home|contents|building).*insur|insur.*(house|home|contents)/i, 'house'],
-  [/pet/i, 'pet'],
-  [/income\s*protection/i, 'income'],
-  [/life/i, 'life'],
-];
-
 export const routeToManaged = (
   state: AppState,
   item: { name: string; amount: number; frequency: Frequency },
 ): AppState | null => {
-  const name = item.name || '';
-  const carMatch = CAR_NAME_MATCHERS.find(([re]) => re.test(name));
-  if (carMatch) {
-    const car = state.carSetup ?? DEFAULT_CAR_SETUP;
-    return { ...state, carSetup: { ...car, [carMatch[1]]: { amount: item.amount, frequency: item.frequency } } };
-  }
-  if (/insur|protection/i.test(name)) {
-    const key = INSURANCE_NAME_MATCHERS.find(([re]) => re.test(name))?.[1];
-    if (key) {
-      const list = state.insurances ?? DEFAULT_INSURANCES;
-      return { ...state, insurances: list.map(i => (i.key === key ? { ...i, amount: item.amount, frequency: item.frequency } : i)) };
-    }
-  }
-  return null;
+  const t = managedTarget(item.name);
+  if (!t) return null;
+  const v = { amount: item.amount, frequency: item.frequency };
+  if (t.kind === 'car') return { ...state, carSetup: { ...(state.carSetup ?? DEFAULT_CAR_SETUP), [t.key]: v } };
+  return { ...state, insurances: (state.insurances ?? DEFAULT_INSURANCES).map(i => (i.key === t.key ? { ...i, ...v } : i)) };
 };

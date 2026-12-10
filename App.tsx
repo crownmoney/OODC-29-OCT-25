@@ -38,6 +38,14 @@ import AICommandCenter from './components/AICommandCenter';
 import { useDebounce } from './hooks/useDebounce';
 import Card from './components/common/Card';
 import { categoryFor, isCategory, migrateExpenseCategories } from './services/expenseCategories';
+import { dedupeExpenses } from './services/expenseDedupe';
+
+/** Toast text saying which duplicate expense lines were removed when a scenario was loaded. */
+const dedupeNote = (data: AppState) => {
+  const d = dedupeExpenses({ ...data, expenses: data.expenses || [] } as AppState);
+  if (!d.removed.length) return '';
+  return ` Removed ${d.removed.length} duplicate expense line${d.removed.length === 1 ? '' : 's'} (${[...new Set(d.removed.map(n => n.trim()))].join(', ')}).` + (d.kept.length ? ` Check: ${d.kept.join('; ')}.` : '');
+};
 
 const lightPalette = {
     '--bg-color': '#F8F8F8',
@@ -355,7 +363,8 @@ const sanitizeAppState = (state: AppState): AppState => {
         safeState.healthCheck = { answers: {}, financialWorryNote: '' };
     }
 
-    return safeState;
+    // The same bill under two names or sections (e.g. fetched from HubSpot and pasted again) is counted once.
+    return dedupeExpenses(safeState).state;
 };
 
 const FooterTrustSignals = () => (
@@ -476,7 +485,7 @@ const App: React.FC = () => {
     if ((appState.expenses || []).every(e => isCategory(e.category))) return;
     setAppState(prev => {
       const m = migrateExpenseCategories(prev.expenses);
-      return m.changed ? { ...prev, expenses: m.list } : prev;
+      return m.changed ? dedupeExpenses({ ...prev, expenses: m.list }).state : prev;
     });
   }, [appState.expenses]);
 
@@ -675,9 +684,10 @@ const App: React.FC = () => {
   const handleLoadScenario = (id: string) => {
       const scenarioToLoad = savedScenarios.find(s => s.id === id);
       if (scenarioToLoad) {
+          const note = dedupeNote(scenarioToLoad.data);
           setAppState(sanitizeAppState(scenarioToLoad.data));
           setIsLoadModalOpen(false);
-          setInfoToast(`Scenario "${scenarioToLoad.name}" loaded.`);
+          if (note) setWarningToast(`Scenario "${scenarioToLoad.name}" loaded.${note}`); else setInfoToast(`Scenario "${scenarioToLoad.name}" loaded.`);
       }
   };
 
@@ -737,7 +747,8 @@ const App: React.FC = () => {
                   await refreshScenarios();
                   setAppState(newScenario.data);
                   setIsLoadModalOpen(false);
-                  setInfoToast(`Scenario "${scenarioName}" imported and loaded!`);
+                  const note = dedupeNote({ ...initialAppState, ...importedData });
+                  if (note) setWarningToast(`Scenario "${scenarioName}" imported.${note}`); else setInfoToast(`Scenario "${scenarioName}" imported and loaded!`);
               }
           } catch (error) {
               console.error("Failed to import scenario:", error);

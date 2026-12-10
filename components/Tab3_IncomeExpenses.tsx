@@ -11,6 +11,7 @@ import CarAndInsurance from './CarAndInsurance';
 import IncomeExpensesPrint, { printIncomeExpenses } from './IncomeExpensesPrint';
 import { CATEGORY_INFO, EXPENSE_CATEGORIES } from '../services/expenseCategories';
 import { routeToManaged, syncManagedItems } from '../services/managedExpenses';
+import { dedupeExpenses, expenseKey } from '../services/expenseDedupe';
 import Modal from './common/Modal';
 import { AppState, IncomeItem, ExpenseItem, FutureChange, FutureLumpSum, LoanDetails, LoanSummary } from '../types';
 import Card from './common/Card';
@@ -768,10 +769,8 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
         });
         const mergedExpenses = [...(prev.expenses || [])];
         genericNewExpenses.forEach(newExp => {
-            const existingIndex = mergedExpenses.findIndex(ex => 
-                ex.name.toLowerCase() === newExp.name.toLowerCase() && 
-                ex.category === newExp.category
-            );
+            // Same bill under another spelling or section ("Elec" / "Electricity") updates the existing line.
+            const existingIndex = mergedExpenses.findIndex(ex => !ex.managed && expenseKey(ex.name) === expenseKey(newExp.name));
             if (existingIndex >= 0) {
                 mergedExpenses[existingIndex] = {
                     ...mergedExpenses[existingIndex],
@@ -822,13 +821,13 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
            }
         }
 
-        return syncManagedItems({
+        return dedupeExpenses(syncManagedItems({
             ...prev,
             expenses: mergedExpenses,
             incomes: newIncomes.length > 0 ? mergedIncomes : prev.incomes,
             people: newPeople.length > 0 ? newPeople : prev.people,
             clientEmail: finalEmail || prev.clientEmail
-        });
+        })).state;
     });
   };
 

@@ -4,6 +4,7 @@ import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES, syncManagedItems } from './manag
 import { FormNotes, fromFormNotes } from './formNotesParse';
 import { SAMPLE_EXPENSES, SAMPLE_INCOME_NAMES, SAMPLE_LOAN, isPlaceholderProperty } from './sampleData';
 import { categoryFor } from './expenseCategories';
+import { expenseKey } from './expenseDedupe';
 
 // Maps the fields returned by /api/hubspot-fetch (HubSpot deal fact-find
 // fields + contact basics) onto calculator fields. Each item is shown to the
@@ -49,9 +50,9 @@ const withPerson = (s: AppState, index: number, patch: { name?: string; age?: nu
 };
 
 const upsertExpense = (s: AppState, item: Omit<ExpenseItem, 'id'>, aliases: string[] = []): AppState => {
-  const names = [item.name, ...aliases].map(x => x.toLowerCase());
+  const keys = [item.name, ...aliases].map(expenseKey);
   const expenses = [...(s.expenses || [])];
-  const i = expenses.findIndex(e => !e.managed && names.includes((e.name || '').toLowerCase()));
+  const i = expenses.findIndex(e => !e.managed && keys.includes(expenseKey(e.name)));
   item = { ...item, category: categoryFor(item.name, item.category) };
   if (i >= 0) expenses[i] = { ...expenses[i], name: item.hubspotSlot ? item.name : expenses[i].name, amount: item.amount, frequency: item.frequency, category: item.category, hubspotSlot: item.hubspotSlot, isImported: true };
   else expenses.push({ ...item, id: Date.now() + Math.floor(Math.random() * 1e6), isImported: true });
