@@ -220,6 +220,29 @@ const Tab_CrownSystem: React.FC = () => (
           />
         </div>
       </div>
+      {/* Trustpilot reviews (silent loop) */}
+      <div className="grid border-t border-white/10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex flex-col justify-center px-6 py-6 text-white">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C99BDA]">Trustpilot reviews</p>
+          <h3 className="mt-2 text-xl sm:text-2xl font-black leading-tight">Rated 4.7 / 5 by our clients</h3>
+          <p className="mt-3 text-sm leading-relaxed text-white/85">
+            What clients wrote about working with the Crown Money team.
+          </p>
+        </div>
+        <div className="bg-[#0B0B3B]">
+          <video
+            className="block h-full w-full"
+            src="/videos/trustpilot-reviews.mp4"
+            poster="/videos/trustpilot-reviews-poster.jpg"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label="Crown Money Trustpilot client reviews"
+          />
+        </div>
+      </div>
     </motion.section>
   </div>
 );
