@@ -6,7 +6,7 @@ import { getMonthlyAmount } from '../hooks/useMortgageCalculations';
 // The Car and Insurance sections on the Income & Expenses tab are the source
 // of truth (appState.carSetup / appState.insurances). syncManagedItems turns
 // them into ordinary expenses, a Planned Change and a one-off payment, tagged
-// `managed`, so every existing calculation, report and the Zapier upload pick
+// `managed`, so every existing calculation, report and the HubSpot upload pick
 // them up without special handling.
 
 export const DEFAULT_CAR_SETUP: CarSetup = {

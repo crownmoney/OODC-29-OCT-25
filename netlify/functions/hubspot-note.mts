@@ -6,7 +6,7 @@ import { renderReport } from "../lib/noteRender.mts";
 
 // Posts the DNQ assessment as a note on the client's HubSpot DEAL and writes
 // the "OODC Latest Scenario Info" deal property (oodc_latest_scenario_info).
-// Runs alongside (not instead of) the Zapier upload.
+// This is the whole Upload Record to CRM (Zapier is no longer used).
 //
 // Flow: find contact by email -> the deal chosen in "Fetch from HubSpot" if
 // it belongs to this client, else the newest open deal -> note + property.

@@ -1208,7 +1208,7 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
                 value={appState.incomeExpensesNotes || ''}
                 onChange={(e) => setAppState(prev => ({ ...prev, incomeExpensesNotes: e.target.value }))}
                 className="w-full bg-[var(--input-bg-color)] p-3 rounded-xl border border-[var(--input-border-color)] focus:outline-none focus:ring-2 focus:ring-[var(--input-border-focus-color)] text-sm transition-all text-[var(--text-color)] resize-y min-h-[120px]"
-                placeholder="Add notes about income and expenses here... (These notes will be sent to Zapier/HubSpot)"
+                placeholder="Add notes about income and expenses here... (These notes go into the Crown Money note on the HubSpot deal)"
             />
         </Card>
       </div>

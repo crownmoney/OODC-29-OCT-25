@@ -23,7 +23,7 @@ import LoginScreen from './components/LoginScreen';
 import Sidebar from './components/Sidebar';
 import { storageService, Scenario } from './services/storageService';
 import { checkSession, login } from './services/api';
-import { buildZapierFields } from './services/zapierFields';
+import { buildCalcResults } from './services/calcResults';
 import { buildScenarioInfo } from './services/scenarioInfo';
 import { buildDealWrite, buildMappingNoteRows } from './services/hubspotMap';
 import { buildUploadReport } from './services/hubspotNote';
@@ -228,10 +228,10 @@ export const emptyAppState: AppState = {
   },
 };
 
-const zapierMessages = {
-    loading: 'Uploading record...',
-    success: 'Record uploaded successfully!',
-    error: 'Record upload failed. Please try again.',
+const uploadMessages = {
+    loading: 'Uploading record to HubSpot...',
+    success: 'Record uploaded to HubSpot.',
+    error: 'Upload to HubSpot failed. See the message for details.',
 };
 
 const sanitizeAppState = (state: AppState): AppState => {
@@ -395,11 +395,11 @@ const FooterTrustSignals = () => (
 
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>(Tab.CurrentLoan);
-  const [zapierStatus, setZapierStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [uploadStatus, setUploadStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
-  const [isZapierPasswordModalOpen, setIsZapierPasswordModalOpen] = useState(false);
-  const [zapierPasswordInput, setZapierPasswordInput] = useState('');
-  const [zapierPasswordError, setZapierPasswordError] = useState('');
+  const [isUploadPasswordModalOpen, setIsUploadPasswordModalOpen] = useState(false);
+  const [uploadPasswordInput, setUploadPasswordInput] = useState('');
+  const [uploadPasswordError, setUploadPasswordError] = useState('');
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<AppState | null>(null);
   const [isRevertModalOpen, setIsRevertModalOpen] = useState(false);
@@ -517,58 +517,31 @@ const App: React.FC = () => {
     }));
   };
 
-  const executeZapierSync = async () => {
+  // Upload Record to CRM: writes every mapped field and calculated result to
+  // the client's HubSpot deal and adds the Crown Money note (via /api/hubspot-note).
+  const executeUpload = async () => {
     if (!appState.clientEmail || appState.clientEmail.trim() === '') {
-      alert("Please enter a client email address on the 'Summary' tab before syncing.");
+      alert("Please enter a client email address on the 'Summary' tab before uploading.");
       return;
     }
-    setZapierStatus('loading');
-    try {
-      const getSerializableCalculations = (calcs: any) => {
-        const { getMonthlyAmount, getAnnualAmount, calculatePIPayment, calculateIOPayment, wealthCalcs, ...serializableData } = calcs;
-        return serializableData;
-      };
-      // DNQ details go to HubSpot directly (below), not through Zapier.
-      const { dnqOverride: _dnq, hubspotFetched: _hsf, ...appStateForZapier } = appState;
-      const jsonData = { appState: appStateForZapier, calculations: getSerializableCalculations(calculations) };
-      const { fields: newQuestionFields, summaryNote } = buildZapierFields(appState);
-      const payload = {
-        client_email: appState.clientEmail,
-        client_phone: appState.clientPhone,
-        notes: appState.incomeExpensesNotes || '',
-        income_expenses_notes: appState.incomeExpensesNotes || '',
-        // Household benchmarks, car and insurance answers as flat fields for HubSpot mapping
-        ...newQuestionFields,
-        new_questions_summary: summaryNote,
-        // Monthly surplus (Strategy), same figure as the HubSpot field oodc_surplus. Negative = shortfall.
-        oodc_surplus: isFinite(calculations.crownSurplus) ? Math.round(calculations.crownSurplus) : '',
-        oodc_surplus_bank: isFinite(calculations.bankSurplus) ? Math.round(calculations.bankSurplus) : '',
-        jsonData: jsonData
-      };
-      // Sent via the server (/api/zapier) so the webhook address stays private.
-      const res = await fetch('/api/zapier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-      setZapierStatus('success');
-    } catch (error) {
-      console.error("Zapier Sync Error:", error);
-      setZapierStatus('error');
-    } finally {
-      setTimeout(() => setZapierStatus('idle'), 4000);
-    }
-    // Separately, post the DNQ assessment as a note on the client's HubSpot deal.
-    postDnqNoteToHubSpot();
+    setUploadStatus('loading');
+    const ok = await postDnqNoteToHubSpot();
+    setUploadStatus(ok ? 'success' : 'error');
+    setTimeout(() => setUploadStatus('idle'), 4000);
   };
 
-  const postDnqNoteToHubSpot = async () => {
+  const postDnqNoteToHubSpot = async (): Promise<boolean> => {
     setInfoToast('Updating the HubSpot deal…');
     try {
       const assessment = assessDnq(appState, calculations);
+      const results = buildCalcResults(appState, calculations);
+      const extras = { surplus: calculations.crownSurplus, results };
       // Use the deal picked in "Fetch from HubSpot" if it was for this same client.
       const f = appState.hubspotFetched;
       const dealId = f?.dealId && f.email?.toLowerCase() === appState.clientEmail.trim().toLowerCase() ? f.dealId : undefined;
       const body = JSON.stringify({ email: appState.clientEmail, assessment, override: appState.dnqOverride ?? null, dealId, scenarioInfo: buildScenarioInfo(appState),
-        dealProperties: buildDealWrite(appState, { surplus: calculations.crownSurplus }), fieldRows: buildMappingNoteRows(appState, { surplus: calculations.crownSurplus }),
-        report: buildUploadReport(appState, calculations, assessment) });
+        dealProperties: buildDealWrite(appState, extras), fieldRows: buildMappingNoteRows(appState, extras),
+        report: buildUploadReport(appState, calculations, assessment, results) });
       // The client's contact and deal must already exist in HubSpot.
       const res = await fetch('/api/hubspot-note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       const data: any = await res.json().catch(() => ({}));
@@ -577,13 +550,15 @@ const App: React.FC = () => {
       else if (data.scenarioError) setWarningToast(`Note added, but "OODC Latest Scenario Info" wasn't updated. ${data.scenarioError}`);
       else if (data.skipped?.length) setWarningToast(`HubSpot deal${data.dealName ? ` ${data.dealName}` : ''} updated (${data.written} fields), but HubSpot rejected: ${data.skipped.map((x: any) => `${x.name} (${x.reason})`).join(', ')}. See "Check mapping".`);
       else setInfoToast(`HubSpot deal${data.dealName ? ` ${data.dealName}` : ''} updated: ${data.written} fields, Crown Money note added${data.notesAdded > 1 ? ` (${data.notesAdded} parts)` : ''}`);
+      return true;
     } catch (error) {
-      console.error('HubSpot DNQ note error:', error);
+      console.error('HubSpot upload error:', error);
       setWarningToast(`HubSpot wasn't updated. ${error instanceof Error ? error.message.slice(0, 300) : ''}`);
+      return false;
     }
   };
   
-  const handleOpenZapierUploadModal = async () => {
+  const handleOpenUploadModal = async () => {
     if (!appState.clientEmail || appState.clientEmail.trim() === '') {
       alert("Please enter a client email address on the 'Summary' tab before uploading a record.");
       return;
@@ -595,20 +570,20 @@ const App: React.FC = () => {
       window.location.reload();
       return;
     }
-    setZapierPasswordError('');
-    setZapierPasswordInput('');
-    setIsZapierPasswordModalOpen(true);
+    setUploadPasswordError('');
+    setUploadPasswordInput('');
+    setIsUploadPasswordModalOpen(true);
   };
 
   // The upload password is the app password, checked by the server.
-  const handleZapierPasswordSubmit = async () => {
-    const result = await login(zapierPasswordInput);
+  const handleUploadPasswordSubmit = async () => {
+    const result = await login(uploadPasswordInput);
     if (result.ok) {
-        setZapierPasswordError('');
-        setIsZapierPasswordModalOpen(false);
-        executeZapierSync();
+        setUploadPasswordError('');
+        setIsUploadPasswordModalOpen(false);
+        executeUpload();
     } else {
-        setZapierPasswordError(result.error || 'Incorrect password. Please try again.');
+        setUploadPasswordError(result.error || 'Incorrect password. Please try again.');
     }
   };
 
@@ -624,7 +599,7 @@ const App: React.FC = () => {
     { id: Tab.In2Wealth, label: 'In 2 Wealth', component: <Tab_In2Wealth appState={appState} setAppState={setAppState} calculations={calculations} /> },
     { id: Tab.Reports, label: 'Reports', component: <Tab_Reports appState={appState} setAppState={setAppState} calculations={calculations} /> },
     { id: Tab.CrownSystem, label: 'The Crown Money System - How It Works', component: <Tab_CrownSystem /> },
-    { id: Tab.Summary, label: 'Summary', component: <Tab5_Summary appState={appState} setAppState={setAppState} calculations={calculations} onUploadRecord={handleOpenZapierUploadModal} zapierStatus={zapierStatus} /> },
+    { id: Tab.Summary, label: 'Summary', component: <Tab5_Summary appState={appState} setAppState={setAppState} calculations={calculations} onUploadRecord={handleOpenUploadModal} uploadStatus={uploadStatus} /> },
     { id: Tab.DNQ, label: 'DNQ Check', component: <Tab_DNQ appState={appState} setAppState={setAppState} calculations={calculations} /> },
   ];
   
@@ -798,7 +773,7 @@ const App: React.FC = () => {
       
       {infoToast && ( <div className="fixed top-8 right-8 z-50 p-4 rounded-lg text-white font-semibold shadow-2xl bg-green-600 transform transition-all duration-300 translate-x-0 opacity-100 no-print">{infoToast}</div> )}
       {warningToast && ( <div className="fixed top-24 right-8 z-50 p-4 rounded-lg text-white font-semibold shadow-2xl bg-amber-600 no-print animate-fade-in">{warningToast}</div> )}
-      <Toast status={zapierStatus} messages={zapierMessages} className="top-20" />
+      <Toast status={uploadStatus} messages={uploadMessages} className="top-20" />
 
       <div className="hidden print:block">
           <header className="flex items-center justify-between mb-8 pb-4 border-b border-gray-400">
@@ -871,7 +846,7 @@ const App: React.FC = () => {
           </div>
 
           <Assistant appState={appState} calculations={calculations} activeTab={currentTabLabel} />
-          <MappingCheck isOpen={isMappingOpen} onClose={() => setIsMappingOpen(false)} appState={appState} surplus={calculations.crownSurplus} />
+          <MappingCheck isOpen={isMappingOpen} onClose={() => setIsMappingOpen(false)} appState={appState} surplus={calculations.crownSurplus} results={isMappingOpen ? buildCalcResults(appState, calculations) : undefined} />
           <HubSpotImport
             isOpen={isHubSpotImportOpen}
             onClose={() => setIsHubSpotImportOpen(false)}
@@ -899,15 +874,15 @@ const App: React.FC = () => {
         <FooterTrustSignals />
       </div>
 
-      <Modal isOpen={isZapierPasswordModalOpen} onClose={() => setIsZapierPasswordModalOpen(false)} title="Enter Password to Upload Record">
+      <Modal isOpen={isUploadPasswordModalOpen} onClose={() => setIsUploadPasswordModalOpen(false)} title="Enter Password to Upload Record">
         <div className="space-y-4">
             <p className="text-sm text-[var(--text-color-muted)]">Please enter the agent password to proceed with the record upload.</p>
             <div>
                 <label className="block text-xs font-medium text-[var(--text-color-muted)] mb-1">Password</label>
-                <input type="password" value={zapierPasswordInput} onChange={(e) => setZapierPasswordInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleZapierPasswordSubmit()} className="w-full bg-[var(--input-bg-color)] p-2 rounded-md border border-[var(--input-border-color)] focus:outline-none focus:ring-2 focus:ring-[var(--input-border-focus-color)]" autoFocus />
+                <input type="password" value={uploadPasswordInput} onChange={(e) => setUploadPasswordInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleUploadPasswordSubmit()} className="w-full bg-[var(--input-bg-color)] p-2 rounded-md border border-[var(--input-border-color)] focus:outline-none focus:ring-2 focus:ring-[var(--input-border-focus-color)]" autoFocus />
             </div>
-            {zapierPasswordError && ( <p className="text-sm text-red-400">{zapierPasswordError}</p> )}
-            <button onClick={handleZapierPasswordSubmit} className="w-full p-2 bg-[var(--button-bg-color)] text-white rounded-md font-semibold hover:bg-[var(--button-bg-hover-color)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--title-color)]">Confirm and Upload</button>
+            {uploadPasswordError && ( <p className="text-sm text-red-400">{uploadPasswordError}</p> )}
+            <button onClick={handleUploadPasswordSubmit} className="w-full p-2 bg-[var(--button-bg-color)] text-white rounded-md font-semibold hover:bg-[var(--button-bg-hover-color)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--title-color)]">Confirm and Upload</button>
         </div>
       </Modal>
 

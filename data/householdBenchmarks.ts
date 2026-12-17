@@ -89,7 +89,7 @@ export const INCOME_BANDS: IncomeBand[] = [
 export const bandForIncome = (annualIncome: number): IncomeBand =>
   INCOME_BANDS.find(b => annualIncome >= b.minIncome && annualIncome < b.maxIncome) ?? INCOME_BANDS[0];
 
-// Shared by the Household Benchmarks card and the Zapier upload.
+// Shared by the Household Benchmarks card and the HubSpot upload.
 export interface BenchmarkResult {
   household: HouseholdType;
   hasKids: boolean;

@@ -6,6 +6,7 @@ import { HOUSEHOLD_LABELS, getBenchmarkResult } from '../data/householdBenchmark
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
 import { QUESTIONS as HEALTH_CHECK_QUESTIONS } from '../components/Tab_HealthCheck';
 import { DnqAssessment, ScenarioResult } from './dnq';
+import { CalcResults } from './calcResults';
 
 // Content of the Crown Money branded note posted on the HubSpot deal on
 // Upload Record. The browser builds the content (sections > sub-sections >
@@ -58,7 +59,7 @@ const scenarioRows = (s: ScenarioResult, a: DnqAssessment): ReportRow[] => {
   ];
 };
 
-export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): UploadReport => {
+export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment, r?: CalcResults): UploadReport => {
   const people = s.people || [];
   const client = people.map(p => p.name).filter(Boolean).join(' & ') || s.clientEmail || 'Client';
   const o = s.dnqOverride;
@@ -82,6 +83,29 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): Upl
     dnqSubs.push({ title: 'Planned changes', bullets: a.plannedChanges.map(c => `${c.description}: ${c.monthlyEffect >= 0 ? '+' : '−'}${money(Math.abs(c.monthlyEffect))}${c.kind === 'change' ? '/mth' : ' one-off'} from ${auDate(c.startDate)}`) });
   }
   sections.push({ title: 'DNQ check', subs: dnqSubs });
+
+  // --- Strategy results: bank vs Crown ---------------------------------------------------
+  if (r && !r.sampleLoan) {
+    const arrow = (x: string, y: string) => `${x} → ${y}`;
+        const good = (n: number | null) => (n === null ? undefined : n >= 0 ? 'good' as Tone : 'bad' as Tone);
+    sections.push({ title: 'Strategy results: bank vs Crown Money', subs: [
+      { title: 'Loan', rows: [
+        { label: 'Loan (bank → new Crown loan)', value: arrow(money(s.loan.amount), money(r.newCrownLoan)) },
+        { label: 'Net loan (less offset)', value: money(r.netLoan) },
+        { label: 'Monthly payment (bank → Crown)', value: arrow(money(r.homeLoanRepayment), money(r.crownMonthlyPayment)) },
+      ] },
+      { title: 'Debt-free ages & totals', rows: [
+        ...r.ages.filter(p => p.age).map(p => ({ label: `${p.name}: debt-free age (bank → Crown)`, value: arrow(p.debtFreeBank === null ? 'never' : String(p.debtFreeBank), p.debtFreeCrown === null ? 'never' : String(p.debtFreeCrown)), tone: good(p.debtFreeBank !== null && p.debtFreeCrown !== null ? p.debtFreeBank - p.debtFreeCrown : null) })),
+        { label: 'Total left to pay on the bank loan (principal + interest)', value: money(r.bank.totalPaid) },
+        { label: 'Total interest (bank → Crown)', value: arrow(money(r.bank.totalInterest), money(r.crown.totalInterest)) },
+      ] },
+      { title: 'First year', rows: [
+        { label: 'Interest paid in year 1 (bank → Crown)', value: arrow(money(r.bank.yearOneInterest), money(r.crown.yearOneInterest)) },
+        { label: 'Debt paid off in year 1 (bank → Crown)', value: arrow(money(r.bank.yearOneDebtReduction), money(r.crown.yearOneDebtReduction)), tone: r.crown.yearOneDebtReduction >= r.bank.yearOneDebtReduction ? 'good' : 'bad' },
+        { label: 'Share of repayments going to interest (bank)', value: r.bank.pctOfPaymentsOnInterest === null ? '—' : `${r.bank.pctOfPaymentsOnInterest.toFixed(1)}%`, tone: (r.bank.pctOfPaymentsOnInterest ?? 0) > 70 ? 'warn' : undefined },
+      ] },
+    ] });
+  }
 
   // --- Client & household ---------------------------------------------------
   const b = getBenchmarkResult(s, getMonthlyAmount);
@@ -107,7 +131,7 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): Upl
     { label: 'Interest rate (bank)', value: `${l.interestRate}%` },
     { label: 'Crown Money rate', value: `${s.crownMoneyInterestRate}%` },
     ...(crownBuffer(s) ? [{ label: 'Buffer (added to the Crown loan)', value: money(crownBuffer(s)) }, { label: 'New Crown loan incl. buffer', value: money(crownLoanBeforeBuffer(s) + crownBuffer(s)) }] : []),
-    { label: 'Repayments', value: `${amt(l.repayment, l.frequency as Frequency)} (${money(monthly(l.repayment, l.frequency as Frequency))} a month)` },
+    { label: 'Repayments', value: l.frequency === 'monthly' ? amt(l.repayment, 'monthly') : `${amt(l.repayment, l.frequency as Frequency)} (${money(monthly(l.repayment, l.frequency as Frequency))} a month)` },
     { label: 'Offset balance', value: money(l.offsetBalance || 0) },
     ...(l.loanTerm ? [{ label: 'Years left on loan', value: String(l.loanTerm) }] : []),
   ] }] });
@@ -148,11 +172,32 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): Upl
   ].filter(Boolean) as ReportSub[] });
 
   // --- Cashflow ----------------------------------------------------------------------
-  sections.push({ title: 'Monthly cashflow', subs: [{ rows: [
+  if (r) {
+    const ipRow = (v: number, how: string) => (v ? [{ label: `Investment property cashflow (${how})`, value: money(v), tone: v < 0 ? 'bad' as Tone : 'good' as Tone }] : []);
+    const surRow = (label: string, v: number) => ({ label, value: money(v), tone: v >= 0 ? 'good' as Tone : 'bad' as Tone });
+    sections.push({ title: 'Monthly cashflow', subs: [
+      { title: 'Today, with the bank', rows: [
+        { label: 'Income (after tax)', value: money(r.income) },
+        { label: 'Living expenses', value: money(-r.livingExpenses) },
+        ...ipRow(r.ipCashflowBank, 'bank repayments'),
+        { label: 'Home loan repayment', value: money(-r.homeLoanRepayment) },
+        surRow('Surplus (bank)', r.surplusBank),
+      ] },
+      { title: 'With Crown Money', rows: [
+        { label: 'Income (after tax)', value: money(r.income) },
+        { label: 'Living expenses', value: money(-r.livingExpenses) },
+        ...ipRow(r.ipCashflowCrown, 'interest only at the Crown rate'),
+        { label: 'Home loan repayment', value: money(-r.homeLoanRepayment) },
+        surRow('Surplus for debt reduction (Crown)', r.surplusCrown),
+        { label: 'Paid into the Crown loan each month', value: money(r.crownMonthlyPayment) },
+      ] },
+      ...(r.otherDebtRepayments ? [{ rows: [{ label: 'Other debt repayments today (consolidated into the Crown loan)', value: `${money(r.otherDebtRepayments)} a month`, tone: 'warn' as Tone }] }] : []),
+      ...(r.placeholderIpCounted ? [{ title: 'Check', text: 'A blank "New Property" on the Investments tab is changing these figures. It is not uploaded anywhere else: fill it in or delete it.' }] : []),
+    ] });
+  } else sections.push({ title: 'Monthly cashflow', subs: [{ rows: [
     { label: 'Income', value: money(a.numbers.monthlyIncome) },
     { label: 'Living expenses', value: money(a.numbers.monthlyLivingExpenses) },
     { label: 'Home loan repayment', value: money(a.numbers.monthlyHomeLoanRepayment) },
-    ...(a.numbers.monthlyOtherDebtRepayments ? [{ label: 'Other debt repayments', value: money(a.numbers.monthlyOtherDebtRepayments) }] : []),
     { label: 'Surplus (bank)', value: money(calc?.bankSurplus), tone: (calc?.bankSurplus ?? 0) >= 0 ? 'good' as Tone : 'bad' as Tone },
     { label: 'Surplus for debt reduction (Crown)', value: money(calc?.crownSurplus), tone: (calc?.crownSurplus ?? 0) >= 0 ? 'good' as Tone : 'bad' as Tone },
   ] }] });
@@ -221,7 +266,7 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment): Upl
       { label: 'Debt-free with Crown', value: years(best.term), tone: best.better ? 'good' : 'bad' },
       { label: 'Time saved', value: isFinite(best.yearsSaved) ? years(Math.max(0, best.yearsSaved)) : '—', tone: best.yearsSaved > 0 ? 'good' : undefined },
       { label: 'Interest saved', value: isFinite(best.interestSaved) ? money(Math.max(0, best.interestSaved)) : '—', tone: best.interestSaved > 0 ? 'good' : undefined },
-      { label: 'Monthly surplus', value: money(calc?.crownSurplus), tone: (calc?.crownSurplus ?? 0) >= 0 ? 'good' : 'bad' },
+      { label: 'Surplus for debt reduction', value: money(calc?.crownSurplus), tone: (calc?.crownSurplus ?? 0) >= 0 ? 'good' : 'bad' },
     ],
     sections,
   };

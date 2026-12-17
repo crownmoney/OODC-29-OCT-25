@@ -3,6 +3,7 @@ import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
 import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome, realProperties } from './sampleData';
 import { crownBuffer } from './buffer';
 import { ADDITIONAL_NOTES_PROP, buildAdditionalNotes } from './additionalNotes';
+import { CalcResults } from './calcResults';
 
 // ONE place that says which HubSpot DEAL property each calculator field is
 // fetched from AND written back to on Upload Record. Used by the (i) info
@@ -10,7 +11,7 @@ import { ADDITIONAL_NOTES_PROP, buildAdditionalNotes } from './additionalNotes';
 // To fix a mapping, change it here.
 
 /** amount property, its frequency dropdown, and (if there's no dropdown) the period HubSpot expects. */
-export const MAP_GROUPS = ['Client & current loan', 'Income', 'Expenses', 'Car & insurance', 'Other debts to consolidate', 'Future changes', 'Investment properties', 'Every upload'] as const;
+export const MAP_GROUPS = ['Client & current loan', 'Income', 'Expenses', 'Car & insurance', 'Other debts to consolidate', 'Future changes', 'Investment properties', 'Calculated results', 'Every upload'] as const;
 export type MapGroup = typeof MAP_GROUPS[number];
 
 export interface PropPair { amount: string; freq?: string; unit?: Frequency; /** text property that gets the line's name */ desc?: string }
@@ -204,6 +205,7 @@ export const SCALAR_PROPS: Record<string, PropPair> = {
   p1age: { amount: 'loan_holder__1_age' },
   p2age: { amount: 'loan_holder__2_age' },
   kids: { amount: 'kids' },
+  parties: { amount: 'all_parties_in_attendance' },
   lender: { amount: 'current_lender__sales_' },
   loanAmount: { amount: 'current_loan_balance' },
   rate: { amount: 'current_interest_rate' },
@@ -221,7 +223,7 @@ const NOT_MAPPED = 'No HubSpot property of its own. On upload it goes into "OODC
 /** Every calculator field with its HubSpot mapping and the values Upload Record writes. */
 /** HubSpot number field for the monthly surplus (Surplus for Debt Reduction, Strategy). */
 export const SURPLUS_PROP = 'oodc_surplus';
-export interface MapExtras { surplus?: number }
+export interface MapExtras { surplus?: number; /** Calculator results (see services/calcResults.ts); without them no result fields are written. */ results?: CalcResults }
 
 export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
   const rows: MapRow[] = [];
@@ -248,6 +250,8 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
   if (people[1]) scalar('p2age', 'Borrowers', `${people[1].name || 'Person 2'} age`, people[1].age, people[1].age ? String(people[1].age) : null, agesSample);
   // Kids: 0 is only sent when HubSpot had a number (so the default 0 doesn't wipe a real one).
   scalar('kids', 'Household', 'Number of kids', s.numberOfKids ?? 0, (s.numberOfKids ?? 0) > 0 || fetchedVal('kids') !== undefined ? String(s.numberOfKids ?? 0) : null);
+  // HubSpot's value for "Yes- Single" is just "Yes" (its label is "Yes- Single").
+  if (s.allPartiesInAttendance) scalar('parties', 'Household', 'All parties in attendance', s.allPartiesInAttendance, s.allPartiesInAttendance === 'Yes- Single' ? 'Yes' : s.allPartiesInAttendance);
   scalar('lender', 'Current loan', 'Current lender', s.currentLender, s.currentLender || null);
   const l = s.loan;
   const loanSample = l.amount === SAMPLE_LOAN.amount && l.propertyValue === SAMPLE_LOAN.propertyValue;
@@ -397,6 +401,59 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
   if (placeholders) rows.push({ key: 'ip:placeholder', section: 'Investment properties', group: 'Investment properties', label: 'Blank "New Property"', value: `${placeholders} placeholder${placeholders > 1 ? 's' : ''}`, props: null, write: {}, skip: 'not sent (placeholder)', note: 'Still the untouched "Add Property" starting figures, so it is not uploaded anywhere.' });
   if (!realIps.length) none('Investment properties', 'Each property (address, value, loan, rate, repayment, rent, expenses) is written as a summary into OODC Additional Notes (oodc_additional_notes).');
 
+  // Calculated results (bank vs Crown). These used to be written by the Zapier "OODC Webhook" Zap.
+  const R = extras.results;
+  if (R) {
+    const g: MapGroup = 'Calculated results';
+    const whole = (n: number) => String(Math.round(n));
+    const cents = (n: number) => num(n);
+    const dollars = (n: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 }).format(Math.round(n));
+    const txt = (n: number) => (n < 0 ? '-' : '') + dollars(Math.abs(n));
+    const yrs = (n: number) => String(Math.round(n * 100) / 100);
+    const res = (key: string, section: string, label: string, prop: string, v: number | null | undefined, fmt: (n: number) => string, shown: (n: number) => string, note?: string, textProp?: string) => {
+      const ok = typeof v === 'number' && isFinite(v) && !R.sampleLoan;
+      const write: Record<string, string> = ok ? { [prop]: fmt(v!), ...(textProp ? { [textProp]: txt(v!) } : {}) } : {};
+      rows.push({ key: `calc:${key}`, section, group: g, label, value: typeof v === 'number' && isFinite(v) ? shown(v) : 'not calculated', props: { amount: prop, ...(textProp ? { desc: textProp } : {}) }, write,
+        skip: ok ? undefined : R.sampleLoan ? 'not sent (sample loan figures)' : 'not sent (not calculated)', note });
+    };
+    const m = (n: number) => `${txt(n)} a month`;
+    const d = txt;
+    const y = (n: number) => `${Math.floor(n)} yrs ${Math.round((n - Math.floor(n)) * 12)} mths (${yrs(n)})`;
+    const B = 'Results · Monthly budget', L = 'Results · Bank vs Crown', A = 'Results · Debt-free ages';
+    res('income', B, 'Monthly net income (after tax)', 'monthly_net_income', R.income, cents, m, 'Every income line, as a monthly amount.');
+    res('incomeNow', B, 'Total monthly income (current)', 'total_monthly_after_tax_income__current_', R.totalIncomeBank, cents, m, 'Income plus any positive investment property cashflow (bank repayments).');
+    res('incomeCrown', B, 'Total monthly income (after settlement)', 'total_monthly_after_tax_income__after_settlement_', R.totalIncomeCrown, cents, m, 'Same, with investment loans interest only at the Crown rate.');
+    res('living', B, 'Monthly living expenses (no mortgage)', 'monthly_expenses__without_mortgage_', R.livingExpenses, cents, m, 'Total Monthly Living Expenses: every expense line incl. car & insurance, without any loan repayments.');
+    res('expNow', B, 'Total monthly expenses (current)', 'total_monthly_expenses__current_', R.totalExpensesBank, cents, m, 'Living expenses plus any investment property shortfall. Loan repayments are separate.');
+    res('expCrown', B, 'Total monthly expenses (after settlement)', 'total_monthly_expenses__after_settlement_', R.totalExpensesCrown, cents, m, 'Same, with investment loans interest only at the Crown rate.');
+    res('repNow', B, 'Total monthly repayments (current)', 'total_monthly_repayments__current_', R.homeLoanRepayment + R.otherDebtRepayments, cents, m, 'Home loan repayment plus other debt repayments, a month.', 'monthly_repayments__text_');
+    res('repCrown', B, 'Total monthly repayments (after settlement)', 'total_monthly_repayments__after_settlement_', R.crownMonthlyPayment, cents, m, 'Paid into the Crown loan each month: current repayment plus the surplus.');
+    res('surNow', B, 'Net surplus (current)', 'net_surplus__current_', R.surplusBank, cents, m, 'Surplus (Bank). Negative when the budget is short.');
+    res('surCrown', B, 'Net surplus (after settlement)', 'net_surplus__after_settlement_', R.surplusCrown, cents, m, 'Surplus for Debt Reduction (Strategy).');
+    res('weekly', B, 'Weekly spend (food, fuel, fun)', 'weekly_spend_amount', R.weeklyFFF, cents, n => `${money(n)} a week`);
+    res('amount', L, 'Deal amount (current loan balance)', 'amount', s.loan.amount || null, whole, d);
+    res('netLoan', L, 'Net loan amount (loan less offset)', 'house_loan_amount__no_buffer__consolidation_etc_', R.netLoan, whole, d);
+    res('lvr', L, 'LVR', 'lvr', R.lvr, n => String(Math.round(n * 100) / 100), n => `${n.toFixed(1)}%`);
+    if (R.otherDebtsTotal > 0) {
+      res('debts', L, 'Total of other debts', 'total_of_other_debts', R.otherDebtsTotal, cents, d);
+      res('consol', L, 'Debt consolidation total', 'debt_consolidation_total', R.otherDebtsTotal, cents, d, 'Every other debt is consolidated into the Crown loan.');
+    }
+    res('bankInt', L, 'Interest left to pay (bank)', 'interest_left_to_pay__sales_', R.bank.totalInterest, cents, d, undefined, 'total_interest_current_loan__text_');
+    res('bankTotal', L, 'Total left to pay, principal + interest (bank)', 'current_loan_total_left__principal___interest_', R.bank.totalPaid, cents, d, undefined, 'total_left_to_pay_current_loan__text_');
+    res('crownInt', L, 'Total interest on the Crown loan', 'total_interest_payable_on_hop_loan', R.crown.totalInterest, cents, d, undefined, 'total_interest_hop_loan__text_');
+    res('intSaved', L, 'Interest saved with Crown', 'interest_saved_on_mortgage', R.interestSaved, cents, d, 'Negative = Crown costs more interest.', 'interest_saved__text_');
+    res('crownYrs', L, 'Years left on the Crown loan', 'years_left_on_hop_loan', R.crown.years, yrs, y);
+    res('yrsSaved', L, 'Years saved with Crown', 'years_saved_on_mortgage', R.yearsSaved, yrs, y, 'Negative = Crown takes longer.');
+    res('bankRed', L, 'Annual debt reduction (bank, year 1)', 'current_annual_debt_reduction', R.bank.yearOneDebtReduction, cents, d, 'Repayments for a year less the interest charged that year.', 'current_annual_debt_reduction__text_');
+    res('crownRed', L, 'Annual debt reduction (Crown, year 1)', 'expected_annual_debt_reduction_on_hop', R.crown.yearOneDebtReduction, cents, d, 'Principal paid off in the first 12 months on the Crown loan.', 'hop_annual_debt_reduction__text_');
+    res('yr1Int', L, 'Interest paid in year 1 (bank)', 'interest_paid_yr_1__current_', R.bank.yearOneInterest, d, d);
+    res('pctInt', L, '% of payments spent on interest (bank, year 1)', 'of_payments_spent_on_interest', R.bank.pctOfPaymentsOnInterest, n => String(Math.round(n * 100) / 100), n => `${n.toFixed(1)}%`);
+    R.ages.slice(0, 2).forEach((p, i) => {
+      res(`age${i}b`, A, `${p.name}: debt-free age (bank)`, `debt_free_person__${i + 1}_age_current`, p.debtFreeBank, whole, n => `${n}`);
+      res(`age${i}c`, A, `${p.name}: debt-free age (Crown)`, `debt_free_person__${i + 1}_age_hop`, p.debtFreeCrown, whole, n => `${n}`);
+    });
+  }
+
   // Always written on Upload Record
   rows.push({ key: 'meta:scenario', section: 'Every upload', label: 'OODC Latest Scenario Info', value: 'Summary of everything above with no property of its own',
     props: { amount: SCENARIO_INFO_PROP }, write: {}, skip: 'written on every upload' });
@@ -432,4 +489,4 @@ export const describeMapping = (p: PropPair | null | undefined): string =>
 
 /** Plain-text list of every field for the deal note. */
 export const buildMappingNoteRows = (s: AppState, extras: MapExtras = {}) =>
-  buildMapRows(s, extras).filter(r => r.key === 'meta:surplus' || !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : '', note: r.note ?? '' }));
+  buildMapRows(s, extras).filter(r => r.key === 'meta:surplus' || !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : '', note: r.note ?? '', skip: r.skip ?? '' }));

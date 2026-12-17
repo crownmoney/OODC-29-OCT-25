@@ -1,7 +1,7 @@
 import { HubSpotError, hs } from "./hubspot.mts";
 
 // Deal properties Upload Record may write. Must match services/hubspotMap.ts;
-// anything else sent by the browser is ignored (e.g. dealstage, amount).
+// anything else sent by the browser is ignored (e.g. dealstage).
 export const WRITABLE_DEAL_PROPS = new Set([
   "loan_holder__1_age", "loan_holder__2_age", "kids", "current_lender__sales_",
   "current_loan_balance", "current_interest_rate", "interest_rate_quoted", "loan_buffer_requested", "monthly_loan_repayments2", "repayment_frequency",
@@ -28,6 +28,21 @@ export const WRITABLE_DEAL_PROPS = new Set([
   "additional_income_1", "additional_income_1_frequency", "additional_income_1_description",
   "additional_income_2", "additional_income_2_frequency", "additional_income_2_description",
   "oodc_latest_scenario_info", "oodc_additional_notes", "oodc_surplus",
+  // Calculated results (were written by the Zapier "OODC Webhook" Zap)
+  "monthly_net_income", "total_monthly_after_tax_income__current_", "total_monthly_after_tax_income__after_settlement_",
+  "monthly_expenses__without_mortgage_", "total_monthly_expenses__current_", "total_monthly_expenses__after_settlement_",
+  "total_monthly_repayments__current_", "monthly_repayments__text_", "total_monthly_repayments__after_settlement_",
+  "net_surplus__current_", "net_surplus__after_settlement_", "weekly_spend_amount",
+  "amount", "house_loan_amount__no_buffer__consolidation_etc_", "lvr", "total_of_other_debts", "debt_consolidation_total",
+  "interest_left_to_pay__sales_", "total_interest_current_loan__text_",
+  "current_loan_total_left__principal___interest_", "total_left_to_pay_current_loan__text_",
+  "total_interest_payable_on_hop_loan", "total_interest_hop_loan__text_",
+  "interest_saved_on_mortgage", "interest_saved__text_", "years_left_on_hop_loan", "years_saved_on_mortgage",
+  "current_annual_debt_reduction", "current_annual_debt_reduction__text_",
+  "expected_annual_debt_reduction_on_hop", "hop_annual_debt_reduction__text_",
+  "interest_paid_yr_1__current_", "of_payments_spent_on_interest",
+  "debt_free_person__1_age_current", "debt_free_person__1_age_hop", "debt_free_person__2_age_current", "debt_free_person__2_age_hop",
+  "all_parties_in_attendance",
 ]);
 
 /**

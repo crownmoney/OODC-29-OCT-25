@@ -32,7 +32,7 @@ const sub = (s: any) =>
   (s?.bullets ? `<ul style="margin:0 0 6px 18px;padding:0">${arr<any>(s.bullets, 60).map(b => `<li>${esc(b, 600)}</li>`).join("")}</ul>` : "") +
   (s?.text ? `<p style="white-space:pre-wrap;background:${SOFT};border-left:3px solid ${PURPLE};padding:6px 10px;margin:0 0 6px">${esc(s.text, 8000)}</p>` : "");
 
-export interface FieldStatus { section: string; label: string; value: string; props: string; note?: string }
+export interface FieldStatus { section: string; label: string; value: string; props: string; note?: string; skip?: string }
 
 const header = (report: any, part?: string) => {
   const when = new Date().toLocaleString("en-AU", { timeZone: "Australia/Sydney", dateStyle: "full", timeStyle: "short" });
@@ -67,8 +67,8 @@ const fieldsBlocks = (fields: FieldStatus[], written: string[], skipped: { name:
       const rejected = names.filter(x => bad.has(x));
       const [txt, tone] = !names.length ? ["No property (see OODC Latest Scenario Info)", "warn"]
         : rejected.length ? [`Not saved: ${rejected.map(x => bad.get(x)).join("; ")}`, "bad"]
-        : names.every(x => ok.has(x)) ? ["✓ Saved", "good"] : ["Not sent (no value)", "muted"];
-      return `<tr${i % 2 ? "" : ` style="background:${SOFT}"`}><td>${esc(f.label, 200)}</td><td>${esc(f.value, 300)}</td><td style="color:${MUTED}">${esc(f.props || "—", 200)}</td><td style="color:${TONE[tone]}"><b>${esc(txt, 300)}</b></td></tr>`;
+        : names.every(x => ok.has(x)) ? ["✓ Saved", "good"] : [f.skip ? String(f.skip).replace(/^not/, "Not") : "Not sent (no value)", "muted"];
+      return `<tr${i % 2 ? "" : ` style="background:${SOFT}"`}><td>${esc(f.label, 200)}</td><td>${esc(f.value, 300)}</td><td style="color:${MUTED}">${esc(f.props || "—", 200)}</td><td style="color:${TONE[tone]};white-space:nowrap"><b>${esc(txt, 300)}</b></td></tr>`;
     }).join("") + `</table>`);
   return [intro + (blocks[0] ?? ""), ...blocks.slice(1)];
 };

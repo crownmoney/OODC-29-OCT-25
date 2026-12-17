@@ -11,7 +11,7 @@ interface Props {
   setAppState: React.Dispatch<React.SetStateAction<AppState>>;
   calculations: any;
   onUploadRecord: () => void;
-  zapierStatus: 'idle' | 'loading' | 'success' | 'error';
+  uploadStatus: 'idle' | 'loading' | 'success' | 'error';
 }
 
 interface SummaryItemProps {
@@ -46,7 +46,7 @@ const calculatePropertyCashflow = (prop: InvestmentProperty): number => {
 };
 
 
-const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, onUploadRecord, zapierStatus }) => {
+const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, onUploadRecord, uploadStatus }) => {
   const { 
     loan, people, incomes, expenses, clientEmail, clientPhone, 
     investmentProperties, otherDebts, idealRetirementAge,
@@ -140,14 +140,14 @@ const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, on
   
   const inputClasses = "w-full bg-[var(--input-bg-color)] text-[var(--text-color)] p-2 rounded-md border border-[var(--input-border-color)] focus:outline-none focus:ring-2 focus:ring-[var(--input-border-focus-color)] print:hidden";
 
-  const zapierButtonText = useMemo(() => {
-    switch (zapierStatus) {
+  const uploadButtonText = useMemo(() => {
+    switch (uploadStatus) {
         case 'loading': return 'Uploading...';
         case 'success': return 'Uploaded Successfully!';
         case 'error': return 'Upload Failed';
-        default: return 'Upload Record to Zapier';
+        default: return 'Upload Record to CRM';
     }
-  }, [zapierStatus]);
+  }, [uploadStatus]);
 
   return (
     <div className="animate-fade-in space-y-6 print:space-y-4">
@@ -194,7 +194,7 @@ const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, on
                         <span className="hidden print:block text-sm text-black pt-1">{currentLender || 'N/A'}</span>
                     </div>
                     <div className="pt-2">
-                        <label className="block text-xs font-medium text-[var(--text-color-muted)] mb-1">All Parties In Attendance</label>
+                        <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-color-muted)] mb-1">All Parties In Attendance<MapInfo props={SCALAR_PROPS.parties} label="All parties in attendance" /></label>
                         <select 
                             value={allPartiesInAttendance} 
                             onChange={e => handleStateChange('allPartiesInAttendance', e.target.value as typeof allPartiesInAttendance)} 
@@ -210,10 +210,10 @@ const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, on
                     <div className="pt-2 print:hidden">
                         <button 
                             onClick={onUploadRecord} 
-                            disabled={zapierStatus === 'loading'}
+                            disabled={uploadStatus === 'loading'}
                             className="w-full p-2 bg-orange-500 text-white rounded-md font-semibold hover:bg-orange-600 transition-colors disabled:bg-orange-400/50 disabled:cursor-not-allowed"
                         >
-                            {zapierButtonText}
+                            {uploadButtonText}
                         </button>
                     </div>
                 </div>

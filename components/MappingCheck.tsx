@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { X, Network, Copy, Check, Users, Wallet, ShoppingCart, Car, CreditCard, CalendarClock, Building2, UploadCloud } from 'lucide-react';
+import { X, Network, Copy, Check, Users, Wallet, ShoppingCart, Car, CreditCard, CalendarClock, Building2, UploadCloud, Calculator } from 'lucide-react';
 import { AppState } from '../types';
 import { buildMapRows, MAP_GROUPS, MapGroup, MapRow } from '../services/hubspotMap';
+import { CalcResults } from '../services/calcResults';
 
 // "Check mapping": every calculator field, its current value and the HubSpot
 // deal property it's fetched from / uploaded to, grouped into sections so the
@@ -15,15 +16,16 @@ const GROUP_INFO: Record<MapGroup, { icon: React.ElementType; blurb: string; ton
   'Other debts to consolidate': { icon: CreditCard, blurb: 'Credit cards, car loans and personal loans from the Current Loan tab.', tone: 'bg-rose-50 text-rose-800 border-rose-200' },
   'Future changes': { icon: CalendarClock, blurb: 'Planned income/expense changes and one-off amounts. Written as a summary into OODC Additional Notes.', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
   'Investment properties': { icon: Building2, blurb: 'Each property from the Investments tab. Written as a summary into OODC Additional Notes.', tone: 'bg-teal-50 text-teal-800 border-teal-200' },
+  'Calculated results': { icon: Calculator, blurb: 'Budget, bank vs Crown and debt-free ages worked out by the calculator. Written on every upload (these used to come from Zapier).', tone: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200' },
   'Every upload': { icon: UploadCloud, blurb: 'Written to the deal every time Upload Record is clicked.', tone: 'bg-slate-50 text-slate-700 border-slate-200' },
 };
 
 const propText = (r: MapRow) => (r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : r.suggested ? `NOT CREATED YET (suggested: ${r.suggested})` : 'NO PROPERTY');
 
-const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: AppState; surplus?: number }> = ({ isOpen, onClose, appState, surplus }) => {
+const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: AppState; surplus?: number; results?: CalcResults }> = ({ isOpen, onClose, appState, surplus, results }) => {
   const [filter, setFilter] = useState<'all' | 'mapped' | 'unmapped'>('all');
   const [copied, setCopied] = useState(false);
-  const rows = useMemo(() => (isOpen ? buildMapRows(appState, { surplus }) : []), [isOpen, appState, surplus]);
+  const rows = useMemo(() => (isOpen ? buildMapRows(appState, { surplus, results }) : []), [isOpen, appState, surplus, results]);
   if (!isOpen) return null;
   const real = rows.filter(r => !/^(meta|none):|^ip:placeholder$/.test(r.key));
   const isMapped = (r: MapRow) => !!r.props;
