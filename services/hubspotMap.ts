@@ -436,8 +436,11 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
     res('expCrown', B, 'Total monthly expenses (after settlement)', 'total_monthly_expenses__after_settlement_', R.totalExpensesCrown, cents, m, 'Same, with investment loans interest only at the Crown rate.');
     res('repNow', B, 'Total monthly repayments (current)', 'total_monthly_repayments__current_', R.homeLoanRepayment + R.otherDebtRepayments, cents, m, 'Home loan repayment plus other debt repayments, a month.', 'monthly_repayments__text_');
     res('repCrown', B, 'Total monthly repayments (after settlement)', 'total_monthly_repayments__after_settlement_', R.crownMonthlyPayment, cents, m, 'Paid into the Crown loan each month: current repayment plus the surplus.');
-    res('surNow', B, 'Net surplus (current)', 'net_surplus__current_', R.surplusBank, cents, m, 'Surplus (Bank). Negative when the budget is short.');
-    res('surCrown', B, 'Net surplus (after settlement)', 'net_surplus__after_settlement_', R.surplusCrown, cents, m, 'Surplus for Debt Reduction (Strategy).');
+    // HubSpot works these two out itself (calculation properties, read-only), from the fields above.
+    const hsCalc = (key: string, label: string, prop: string, v: number, how: string) => rows.push({ key: `calc:${key}`, section: B, group: g, label, value: m(v), props: { amount: prop }, write: {},
+      skip: 'not sent (HubSpot calculates it)', note: `Read-only calculation property in HubSpot: ${how}` });
+    hsCalc('surNow', 'Net surplus (current)', 'net_surplus__current_', R.income - R.livingExpenses - R.homeLoanRepayment - R.otherDebtRepayments, 'monthly net income − monthly expenses (without mortgage) − current repayments, so HubSpot should show the figure here. It leaves out investment property cashflow; Surplus (bank) in the note includes it.');
+    hsCalc('surCrown', 'Net surplus (after settlement)', 'net_surplus__after_settlement_', 0, 'income − expenses − repayments after settlement. $0 is right: the whole surplus is paid into the Crown loan.');
     res('weekly', B, 'Weekly spend (food, fuel, fun)', 'weekly_spend_amount', R.weeklyFFF, cents, n => `${money(n)} a week`);
     res('amount', L, 'Deal amount (current loan balance)', 'amount', s.loan.amount || null, whole, d);
     res('netLoan', L, 'Net loan amount (loan less offset)', 'house_loan_amount__no_buffer__consolidation_etc_', R.netLoan, whole, d);

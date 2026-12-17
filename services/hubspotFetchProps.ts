@@ -30,7 +30,7 @@ export const WRITABLE_DEAL_PROPS = new Set<string>([
   "monthly_net_income", "total_monthly_after_tax_income__current_", "total_monthly_after_tax_income__after_settlement_",
   "monthly_expenses__without_mortgage_", "total_monthly_expenses__current_", "total_monthly_expenses__after_settlement_",
   "total_monthly_repayments__current_", "monthly_repayments__text_", "total_monthly_repayments__after_settlement_",
-  "net_surplus__current_", "net_surplus__after_settlement_", "weekly_spend_amount",
+  "weekly_spend_amount",
   "amount", "house_loan_amount__no_buffer__consolidation_etc_", "lvr", "total_of_other_debts", "debt_consolidation_total",
   "interest_left_to_pay__sales_", "total_interest_current_loan__text_",
   "current_loan_total_left__principal___interest_", "total_left_to_pay_current_loan__text_",
