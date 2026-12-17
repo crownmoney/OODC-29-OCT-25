@@ -20,10 +20,10 @@ const GROUP_INFO: Record<MapGroup, { icon: React.ElementType; blurb: string; ton
 
 const propText = (r: MapRow) => (r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : r.suggested ? `NOT CREATED YET (suggested: ${r.suggested})` : 'NO PROPERTY');
 
-const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: AppState }> = ({ isOpen, onClose, appState }) => {
+const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: AppState; surplus?: number }> = ({ isOpen, onClose, appState, surplus }) => {
   const [filter, setFilter] = useState<'all' | 'mapped' | 'unmapped'>('all');
   const [copied, setCopied] = useState(false);
-  const rows = useMemo(() => (isOpen ? buildMapRows(appState) : []), [isOpen, appState]);
+  const rows = useMemo(() => (isOpen ? buildMapRows(appState, { surplus }) : []), [isOpen, appState, surplus]);
   if (!isOpen) return null;
   const real = rows.filter(r => !/^(meta|none):|^ip:placeholder$/.test(r.key));
   const isMapped = (r: MapRow) => !!r.props;

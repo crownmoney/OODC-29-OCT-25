@@ -219,7 +219,11 @@ export const SCENARIO_INFO_PROP = 'oodc_latest_scenario_info';
 const NOT_MAPPED = 'No HubSpot property of its own. On upload it goes into "OODC Latest Scenario Info" and the upload note on the deal.';
 
 /** Every calculator field with its HubSpot mapping and the values Upload Record writes. */
-export const buildMapRows = (s: AppState): MapRow[] => {
+/** HubSpot number field for the monthly surplus (Surplus for Debt Reduction, Strategy). */
+export const SURPLUS_PROP = 'oodc_surplus';
+export interface MapExtras { surplus?: number }
+
+export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
   const rows: MapRow[] = [];
   const pairWrite = (p: PropPair, amount: number, f: Frequency, name = ''): Record<string, string> => ({
     ...(p.freq ? { [p.amount]: num(amount), [p.freq]: HS_FREQ[f] } : { [p.amount]: num(amount * TO_MONTHLY[f] / TO_MONTHLY[p.unit ?? 'monthly']) }),
@@ -400,6 +404,11 @@ export const buildMapRows = (s: AppState): MapRow[] => {
   rows.push({ key: 'meta:addnotes', section: 'Every upload', label: 'OODC Additional Notes', value: 'Future changes, one-off amounts and investment properties',
     props: { amount: ADDITIONAL_NOTES_PROP }, write: addNotes ? { [ADDITIONAL_NOTES_PROP]: addNotes } : {},
     skip: addNotes ? undefined : 'not sent (none entered: HubSpot value kept)', note: 'A readable summary, written when the calculator has any of these.' });
+  const sur = extras.surplus;
+  const surOk = typeof sur === 'number' && isFinite(sur);
+  rows.push({ key: 'meta:surplus', section: 'Every upload', label: 'OODC Surplus (Strategy, a month)', value: surOk ? money(Math.round(sur!)) : 'not calculated',
+    props: { amount: SURPLUS_PROP }, write: surOk ? { [SURPLUS_PROP]: String(Math.round(sur!)) } : {},
+    skip: surOk ? undefined : 'not sent (no calculation yet)', note: 'Surplus for Debt Reduction (Strategy) from Income & Expenses. Negative when the budget is short.' });
   rows.push({ key: 'meta:note', section: 'Every upload', label: 'Crown Money deal note', value: 'All details, in sections', props: null, write: {}, skip: 'added on every upload',
     note: 'A note on the deal with every field, its value, its HubSpot property and whether it was saved.' });
   for (const r of rows) {
@@ -414,13 +423,13 @@ export const buildMapRows = (s: AppState): MapRow[] => {
 };
 
 /** All deal properties Upload Record writes (later lines win on a clash). */
-export const buildDealWrite = (s: AppState): Record<string, string> =>
-  Object.assign({}, ...buildMapRows(s).map(r => r.write));
+export const buildDealWrite = (s: AppState, extras: MapExtras = {}): Record<string, string> =>
+  Object.assign({}, ...buildMapRows(s, extras).map(r => r.write));
 
 /** Text for the (i) popover of one field. */
 export const describeMapping = (p: PropPair | null | undefined): string =>
   p ? `HubSpot deal property: ${p.amount}${p.freq ? ` + ${p.freq}` : ` (${PER[p.unit ?? 'monthly']}, no frequency field)`}${p.desc ? ` + ${p.desc} (name)` : ''}\nFetched from and uploaded to this property.` : NOT_MAPPED;
 
 /** Plain-text list of every field for the deal note. */
-export const buildMappingNoteRows = (s: AppState) =>
-  buildMapRows(s).filter(r => !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : '', note: r.note ?? '' }));
+export const buildMappingNoteRows = (s: AppState, extras: MapExtras = {}) =>
+  buildMapRows(s, extras).filter(r => r.key === 'meta:surplus' || !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : '', note: r.note ?? '' }));

@@ -326,6 +326,7 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   ref('oodcinfo', 'OODC Latest Scenario Info (last upload)', 'oodc_latest_scenario_info');
   ref('oodcaddnotes', 'OODC Additional Notes (future changes, one-offs, investment properties)', 'oodc_additional_notes');
   ref('totexp', 'Total monthly expenses in HubSpot', 'total_monthly_expenses__current_', m);
+  ref('oodcsurplus', 'OODC Surplus (last upload, a month)', 'oodc_surplus', m);
 
   // Say where note-sourced values came from.
   for (const it of items) {

@@ -27,7 +27,7 @@ export const WRITABLE_DEAL_PROPS = new Set([
   "additional_expense1_description", "additional_expense2_description", "additional_expense3_description", "additional_expense4_description", "additional_expense5_description",
   "additional_income_1", "additional_income_1_frequency", "additional_income_1_description",
   "additional_income_2", "additional_income_2_frequency", "additional_income_2_description",
-  "oodc_latest_scenario_info", "oodc_additional_notes",
+  "oodc_latest_scenario_info", "oodc_additional_notes", "oodc_surplus",
 ]);
 
 /**

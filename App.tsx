@@ -540,6 +540,9 @@ const App: React.FC = () => {
         // Household benchmarks, car and insurance answers as flat fields for HubSpot mapping
         ...newQuestionFields,
         new_questions_summary: summaryNote,
+        // Monthly surplus (Strategy), same figure as the HubSpot field oodc_surplus. Negative = shortfall.
+        oodc_surplus: isFinite(calculations.crownSurplus) ? Math.round(calculations.crownSurplus) : '',
+        oodc_surplus_bank: isFinite(calculations.bankSurplus) ? Math.round(calculations.bankSurplus) : '',
         jsonData: jsonData
       };
       // Sent via the server (/api/zapier) so the webhook address stays private.
@@ -564,7 +567,7 @@ const App: React.FC = () => {
       const f = appState.hubspotFetched;
       const dealId = f?.dealId && f.email?.toLowerCase() === appState.clientEmail.trim().toLowerCase() ? f.dealId : undefined;
       const body = JSON.stringify({ email: appState.clientEmail, assessment, override: appState.dnqOverride ?? null, dealId, scenarioInfo: buildScenarioInfo(appState),
-        dealProperties: buildDealWrite(appState), fieldRows: buildMappingNoteRows(appState),
+        dealProperties: buildDealWrite(appState, { surplus: calculations.crownSurplus }), fieldRows: buildMappingNoteRows(appState, { surplus: calculations.crownSurplus }),
         report: buildUploadReport(appState, calculations, assessment) });
       // The client's contact and deal must already exist in HubSpot.
       const res = await fetch('/api/hubspot-note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
@@ -868,7 +871,7 @@ const App: React.FC = () => {
           </div>
 
           <Assistant appState={appState} calculations={calculations} activeTab={currentTabLabel} />
-          <MappingCheck isOpen={isMappingOpen} onClose={() => setIsMappingOpen(false)} appState={appState} />
+          <MappingCheck isOpen={isMappingOpen} onClose={() => setIsMappingOpen(false)} appState={appState} surplus={calculations.crownSurplus} />
           <HubSpotImport
             isOpen={isHubSpotImportOpen}
             onClose={() => setIsHubSpotImportOpen(false)}
