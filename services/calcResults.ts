@@ -16,6 +16,8 @@ export interface CalcResults {
   livingExpenses: number;         // every expense line incl. car & insurance, a month (no loans, never the mortgage)
   /** Expense lines that look like the home loan (e.g. "Mortgage"), left out of livingExpenses. */
   mortgageLines: string[];
+  /** Living expenses exactly as the calculator counts them (used in the cashflow tables so they add up). */
+  livingExpensesCalc: number;
   homeLoanRepayment: number;      // current home loan repayment, a month
   otherDebtRepayments: number;    // other debts' repayments, a month
   otherDebtsTotal: number;        // balance of other debts (all consolidated into the Crown loan)
@@ -100,12 +102,12 @@ export const buildCalcResults = (s: AppState, calc: any): CalcResults => {
   }));
   return {
     sampleLoan: l.amount === SAMPLE_LOAN.amount && l.propertyValue === SAMPLE_LOAN.propertyValue,
-    income, livingExpenses, mortgageLines: mortgageItems.map(e => e.name), homeLoanRepayment, otherDebtRepayments, otherDebtsTotal,
+    income, livingExpenses, mortgageLines: mortgageItems.map(e => e.name), livingExpensesCalc: allLiving, homeLoanRepayment, otherDebtRepayments, otherDebtsTotal,
     ipCashflowBank, ipCashflowCrown, placeholderIpCounted,
     totalIncomeBank: income + Math.max(0, ipCashflowBank),
     totalIncomeCrown: income + Math.max(0, ipCashflowCrown),
-    totalExpensesBank: livingExpenses + Math.abs(Math.min(0, ipCashflowBank)),
-    totalExpensesCrown: livingExpenses + Math.abs(Math.min(0, ipCashflowCrown)),
+    totalExpensesBank: allLiving + Math.abs(Math.min(0, ipCashflowBank)),
+    totalExpensesCrown: allLiving + Math.abs(Math.min(0, ipCashflowCrown)),
     surplusBank, surplusCrown, crownMonthlyPayment,
     weeklyFFF: b.clientMonthlyFFF * 12 / 52,
     netLoan: Math.max(0, (l.amount || 0) - (l.offsetBalance || 0)),

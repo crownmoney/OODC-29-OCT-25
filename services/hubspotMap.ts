@@ -4,6 +4,7 @@ import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome, realProperti
 import { crownBuffer } from './buffer';
 import { ADDITIONAL_NOTES_PROP, buildAdditionalNotes } from './additionalNotes';
 import { CalcResults } from './calcResults';
+import { DEAL_PROPS, FETCH_REFERENCE_PROPS, FETCH_ONLY_LABELS, WRITABLE_DEAL_PROPS } from './hubspotFetchProps';
 
 // ONE place that says which HubSpot DEAL property each calculator field is
 // fetched from AND written back to on Upload Record. Used by the (i) info
@@ -33,7 +34,14 @@ export interface MapRow {
   /** HubSpot property this will use once it exists (from the new-properties list). */
   suggested?: string;
   note?: string;
+  /** two-way: Fetch reads it AND Upload writes it; upload: Upload writes it only (calculated results, notes). */
+  dir?: MapDirection;
+  /** Calculated by the calculator (not typed in). */
+  calculated?: boolean;
+  /** Fetch shows HubSpot's value for reference only (not put into the calculator). */
+  refOnFetch?: boolean;
 }
+export type MapDirection = 'two-way' | 'upload';
 
 export const HS_FREQ: Record<Frequency, string> = { weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly', quarterly: 'Quarterly', annually: 'Yearly' };
 const PER: Record<Frequency, string> = { weekly: 'a week', fortnightly: 'a fortnight', monthly: 'a month', quarterly: 'a quarter', annually: 'a year' };
@@ -468,7 +476,14 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
     skip: surOk ? undefined : 'not sent (no calculation yet)', note: 'Surplus for Debt Reduction (Strategy) from Income & Expenses. Negative when the budget is short.' });
   rows.push({ key: 'meta:note', section: 'Every upload', label: 'Crown Money deal note', value: 'All details, in sections', props: null, write: {}, skip: 'added on every upload',
     note: 'A note on the deal with every field, its value, its HubSpot property and whether it was saved.' });
+  const fetched = new Set<string>(DEAL_PROPS);
   for (const r of rows) {
+    r.calculated = r.key.startsWith('calc:') || r.key === 'meta:surplus';
+    if (r.props) {
+      const reference = FETCH_REFERENCE_PROPS.has(r.props.amount);
+      r.refOnFetch = reference;
+      r.dir = r.calculated || r.key.startsWith('meta:') || reference || !fetched.has(r.props.amount) ? 'upload' : 'two-way';
+    }
     if (r.group) continue;
     r.group = r.section === 'Every upload' ? 'Every upload'
       : r.section === 'Income' ? 'Income'
@@ -490,3 +505,8 @@ export const describeMapping = (p: PropPair | null | undefined): string =>
 /** Plain-text list of every field for the deal note. */
 export const buildMappingNoteRows = (s: AppState, extras: MapExtras = {}) =>
   buildMapRows(s, extras).filter(r => r.key === 'meta:surplus' || !/^(meta|none|debt|chg|lump|ip):/.test(r.key)).map(r => ({ section: r.section, label: r.label, value: r.value, props: r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : '', note: r.note ?? '', skip: r.skip ?? '' }));
+
+/** Fields "Fetch from HubSpot" reads that Upload Record never writes (older fact-find fields). */
+export const fetchOnlyFields = () =>
+  DEAL_PROPS.filter(p => !WRITABLE_DEAL_PROPS.has(p) && !/_frequency2?$|_description$/.test(p))
+    .map(p => ({ prop: p, label: FETCH_ONLY_LABELS[p] ?? p.replace(/_+/g, ' ').trim(), reference: FETCH_REFERENCE_PROPS.has(p) }));

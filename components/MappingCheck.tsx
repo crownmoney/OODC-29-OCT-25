@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { X, Network, Copy, Check, Users, Wallet, ShoppingCart, Car, CreditCard, CalendarClock, Building2, UploadCloud, Calculator } from 'lucide-react';
+import { X, Network, Copy, Check, Users, Wallet, ShoppingCart, Car, CreditCard, CalendarClock, Building2, UploadCloud, Calculator, ArrowLeftRight, ArrowRight, ArrowLeft, DownloadCloud } from 'lucide-react';
 import { AppState } from '../types';
-import { buildMapRows, MAP_GROUPS, MapGroup, MapRow } from '../services/hubspotMap';
+import { buildMapRows, fetchOnlyFields, MAP_GROUPS, MapGroup, MapRow } from '../services/hubspotMap';
 import { CalcResults } from '../services/calcResults';
 
 // "Check mapping": every calculator field, its current value and the HubSpot
@@ -20,20 +20,42 @@ const GROUP_INFO: Record<MapGroup, { icon: React.ElementType; blurb: string; ton
   'Every upload': { icon: UploadCloud, blurb: 'Written to the deal every time Upload Record is clicked.', tone: 'bg-slate-50 text-slate-700 border-slate-200' },
 };
 
+type Filter = 'all' | 'two-way' | 'upload' | 'calculated' | 'fetch' | 'unmapped';
+
+const DirBadge: React.FC<{ r: MapRow }> = ({ r }) => !r.dir ? null : (
+  <span className="mb-1 flex flex-wrap items-center gap-1">
+    {r.dir === 'two-way'
+      ? <span title="Fetch from HubSpot reads this property, and Upload Record writes it" className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800"><ArrowLeftRight className="h-3 w-3" />Two-way</span>
+      : <span title="Upload Record writes this property; Fetch doesn't put it into the calculator" className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800"><ArrowRight className="h-3 w-3" />Upload only</span>}
+    {r.calculated && <span title="Worked out by the calculator, not typed in" className="inline-flex items-center gap-1 rounded-full bg-fuchsia-100 px-2 py-0.5 text-[10px] font-bold text-fuchsia-800"><Calculator className="h-3 w-3" />Calculated</span>}
+    {r.refOnFetch && <span className="text-[10px] text-[var(--text-color-muted)]">shown on Fetch for reference</span>}
+  </span>
+);
+
 const propText = (r: MapRow) => (r.props ? [r.props.amount, r.props.freq, r.props.desc].filter(Boolean).join(' + ') : r.suggested ? `NOT CREATED YET (suggested: ${r.suggested})` : 'NO PROPERTY');
 
 const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: AppState; surplus?: number; results?: CalcResults }> = ({ isOpen, onClose, appState, surplus, results }) => {
-  const [filter, setFilter] = useState<'all' | 'mapped' | 'unmapped'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [copied, setCopied] = useState(false);
   const rows = useMemo(() => (isOpen ? buildMapRows(appState, { surplus, results }) : []), [isOpen, appState, surplus, results]);
   if (!isOpen) return null;
-  const real = rows.filter(r => !/^(meta|none):|^ip:placeholder$/.test(r.key));
-  const isMapped = (r: MapRow) => !!r.props;
-  const unmapped = real.filter(r => !isMapped(r)).length;
-  const shown = rows.filter(r => filter === 'all' || (r.key.startsWith('none:') ? filter === 'unmapped' : (filter === 'mapped') === isMapped(r)));
+  const real = rows.filter(r => !/^(meta|none):|^ip:placeholder$/.test(r.key) || r.key === 'meta:surplus' || r.key === 'meta:scenario' || r.key === 'meta:addnotes');
+  const fetchOnly = fetchOnlyFields();
+  const count = {
+    twoWay: real.filter(r => r.dir === 'two-way').length,
+    upload: real.filter(r => r.dir === 'upload').length,
+    calculated: real.filter(r => r.calculated).length,
+    unmapped: real.filter(r => !r.props).length,
+    fetch: fetchOnly.length,
+  };
+  const match = (r: MapRow) => filter === 'all' || (r.key.startsWith('none:') ? filter === 'unmapped'
+    : filter === 'two-way' ? r.dir === 'two-way' : filter === 'upload' ? r.dir === 'upload' : filter === 'calculated' ? !!r.calculated : filter === 'unmapped' ? !r.props : false);
+  const shown = rows.filter(match);
+  const dirText = (r: MapRow) => (r.dir === 'two-way' ? 'Two-way' : r.dir === 'upload' ? 'Upload only' : 'No property') + (r.calculated ? ' (calculated)' : '');
   const copy = () => {
-    const text = ['Section\tItem\tField\tValue\tHubSpot property\tUploads as\tNote',
-      ...rows.map(r => [r.group, r.item ?? '', r.label, r.value, propText(r), Object.keys(r.write).length ? Object.entries(r.write).map(([k, v]) => `${k}=${v}`).join('; ') : r.skip ?? 'not sent', r.note ?? ''].join('\t'))].join('\n');
+    const text = ['Section\tItem\tField\tValue\tHubSpot property\tDirection\tUploads as\tNote',
+      ...rows.map(r => [r.group, r.item ?? '', r.label, r.value, propText(r), dirText(r), Object.keys(r.write).length ? Object.entries(r.write).map(([k, v]) => `${k}=${v}`).join('; ') : r.skip ?? 'not sent', r.note ?? ''].join('\t')),
+      ...fetchOnly.map(f => ['Fetch only', '', f.label, '', f.prop, 'Fetch only (HubSpot to calculator)', 'not sent', f.reference ? 'shown on Fetch for reference' : ''].join('\t'))].join('\n');
     navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
   };
 
@@ -43,20 +65,42 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
         <header className="flex items-center justify-between border-b border-[var(--border-color)] px-6 py-4">
           <div>
             <h2 id="map-title" className="flex items-center gap-2 text-lg font-black text-[var(--text-color)]"><Network className="h-5 w-5 text-sky-600" /> Check mapping</h2>
-            <p className="text-xs text-[var(--text-color-muted)]">Each field is fetched from, and on Upload Record written to, the HubSpot <strong>deal</strong> property shown. Everything also goes into the Crown Money note on the deal.</p>
+            <p className="text-xs text-[var(--text-color-muted)]">Which HubSpot <strong>deal</strong> property each field uses, and which way it goes: <strong>Two-way</strong> = Fetch from HubSpot reads it and Upload Record to CRM writes it; <strong>Upload only</strong> = written on upload (calculated results, notes); <strong>Fetch only</strong> = read on Fetch, never written. Everything also goes into the Crown Money note on the deal.</p>
           </div>
           <button onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 hover:bg-[var(--input-bg-color)]"><X className="h-5 w-5" /></button>
         </header>
         <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-color)] px-6 py-3">
-          {(['all', 'mapped', 'unmapped'] as const).map(f => (
-            <button key={f} onClick={() => setFilter(f)}
+          {([
+            ['all', `All (${real.length + count.fetch})`, ''],
+            ['two-way', `Two-way (${count.twoWay})`, 'Fetched from and uploaded to HubSpot'],
+            ['upload', `Upload only (${count.upload})`, 'Calculator to HubSpot only'],
+            ['calculated', `Calculated (${count.calculated})`, 'Worked out by the calculator; all upload only'],
+            ['fetch', `Fetch only (${count.fetch})`, 'HubSpot to calculator only'],
+            ['unmapped', `No HubSpot property (${count.unmapped})`, 'Goes into OODC Latest Scenario Info + note'],
+          ] as [Filter, string, string][]).map(([f, label, tip]) => (
+            <button key={f} onClick={() => setFilter(f)} title={tip}
               className={`rounded-full px-3 py-1 text-xs font-bold ${filter === f ? 'bg-sky-600 text-white' : 'bg-[var(--input-bg-color)] text-[var(--text-color)]'}`}>
-              {f === 'all' ? `All (${real.length})` : f === 'mapped' ? `Mapped (${real.length - unmapped})` : `No HubSpot property yet (${unmapped})`}
+              {label}
             </button>
           ))}
           <button onClick={copy} className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color)] px-3 py-1 text-xs font-bold text-[var(--text-color)]">
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? 'Copied' : 'Copy list (to send for fixing)'}
           </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 border-b border-[var(--border-color)] px-6 py-3 text-xs sm:grid-cols-5">
+          {[
+            { icon: ArrowLeftRight, n: count.twoWay, t: 'Two-way', d: 'Fetch reads · Upload writes', c: 'text-emerald-700' },
+            { icon: ArrowRight, n: count.upload, t: 'Upload only', d: 'Calculator → HubSpot', c: 'text-sky-700' },
+            { icon: Calculator, n: count.calculated, t: 'Calculated', d: 'Results, upload only', c: 'text-fuchsia-700' },
+            { icon: ArrowLeft, n: count.fetch, t: 'Fetch only', d: 'HubSpot → calculator', c: 'text-amber-700' },
+            { icon: Network, n: count.unmapped, t: 'No property', d: 'Scenario Info + note', c: 'text-slate-600' },
+          ].map(x => (
+            <div key={x.t} className="rounded-lg border border-[var(--border-color)] px-3 py-2">
+              <div className={`flex items-center gap-1.5 font-black ${x.c}`}><x.icon className="h-3.5 w-3.5" />{x.n} {x.t}</div>
+              <div className="text-[10px] text-[var(--text-color-muted)]">{x.d}</div>
+            </div>
+          ))}
         </div>
 
         <div className="flex-1 space-y-5 overflow-auto px-6 py-4">
@@ -101,6 +145,7 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
                           </td>
                           <td className="px-3 py-2 text-[var(--text-color)]">{r.value}</td>
                           <td className="px-3 py-2">
+                            <DirBadge r={r} />
                             {r.props ? <code className="font-mono text-xs text-sky-700">{r.props.amount}{r.props.freq ? <><br />{r.props.freq}</> : null}{r.props.desc ? <><br />{r.props.desc}</> : null}</code>
                               : r.suggested ? <><span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Not created yet</span><span className="mt-1 block text-[11px] text-[var(--text-color-muted)]">Will be: <strong className="text-[var(--text-color)]">{r.suggested}</strong></span></>
                               : r.key.startsWith('none:') ? <span className="text-[11px] text-[var(--text-color-muted)]">{r.note}</span>
@@ -120,6 +165,32 @@ const MappingCheck: React.FC<{ isOpen: boolean; onClose: () => void; appState: A
               </section>
             );
           })}
+          {(filter === 'all' || filter === 'fetch') && fetchOnly.length > 0 && (
+            <section className="overflow-hidden rounded-xl border border-[var(--border-color)]">
+              <div className="flex flex-wrap items-center gap-3 border-b bg-amber-50 px-4 py-2.5 text-amber-800 border-amber-200">
+                <DownloadCloud className="h-5 w-5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-black">Fetch only (HubSpot → calculator)</h3>
+                  <p className="text-[11px] opacity-80">Read by Fetch from HubSpot (mostly older fact-find fields). Upload Record never writes them.</p>
+                </div>
+                <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-[11px] font-bold">{fetchOnly.length} fields</span>
+              </div>
+              <table className="w-full text-left text-sm">
+                <thead className="bg-[var(--input-bg-color)] text-[10px] uppercase tracking-wider text-[var(--text-color-muted)]">
+                  <tr><th className="px-3 py-1.5">Field</th><th className="px-3 py-1.5">HubSpot deal property</th><th className="px-3 py-1.5">On Fetch</th></tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-color)]">
+                  {fetchOnly.map(f => (
+                    <tr key={f.prop}>
+                      <td className="px-3 py-2 font-semibold text-[var(--text-color)]">{f.label}</td>
+                      <td className="px-3 py-2"><span className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800"><ArrowLeft className="h-3 w-3" />Fetch only</span><br /><code className="font-mono text-xs text-sky-700">{f.prop}</code></td>
+                      <td className="px-3 py-2 text-[11px] text-[var(--text-color-muted)]">{f.reference ? 'Shown for reference' : 'Used when importing into the calculator'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@ import type { Config } from "@netlify/functions";
 import { hasValidSession } from "../lib/session.mts";
 import { HubSpotError, findContactId, listDeals, defaultDeal, readProperties, discoverFrequencyPairs } from "../lib/hubspot.mts";
 import { readFormNotes } from "../lib/formNotes.mts";
+import { DEAL_PROPS } from "../../services/hubspotFetchProps.ts";
 
 // "Fetch from HubSpot": returns the client's contact basics and the fact-find
 // fields on their newest open deal. The app maps them onto calculator fields
@@ -10,41 +11,8 @@ import { readFormNotes } from "../lib/formNotes.mts";
 
 const CONTACT_PROPS = ["firstname", "lastname", "email", "phone", "mobilephone"];
 
-export const DEAL_PROPS = [
-  // People & household
-  "client_first_names", "loan_holder__1_age", "loan_holder__2_age", "kids", "kids_under_18",
-  // Current loan
-  "current_lender__sales_", "bank_name", "current_loan_balance", "current_interest_rate", "interest_rate_quoted", "loan_buffer_requested",
-  "monthly_loan_repayments2", "total_monthly_repayments__current_", "repayment_frequency",
-  "offset_account_balance", "years_left_on_current_loan", "security_1_value", "total_security_property_values",
-  // Income
-  "net_income__1", "net_income__2", "net_income_1_frequency", "net_income_2_frequency",
-  "net_income_1_other", "net_income_1_other_frequency", "net_income_2_other", "net_income_2_other_frequency", "total_monthly_after_tax_income__current_",
-  "additional_income_1", "additional_income_1_frequency", "additional_income_1_description",
-  "additional_income_2", "additional_income_2_frequency", "additional_income_2_description",
-  // Expenses (amount + frequency)
-  "food", "fun", "fuel",
-  "childcare_amount", "childcare_frequency",
-  "health_insurance_amount", "health_insurance_frequency",
-  "home_insurance_amount", "home_insurance_frequency",
-  "motor_vehicle_insurance_amount", "motor_vehicle_frequency",
-  "car_running_costs", "car_cost_frequency",
-  "mobile_phone", "phone___internet_frequency",
-  "monthly_school", "education_cost_frequency",
-  "medical", "medical_cost_frequency",
-  "home_costs", "other_expenses_text",
-  // Expense fields with a paired "<field>_frequency" dropdown
-  ...["gas", "electricity", "car_insurance", "car_maintenance", "car_rego", "boatjetskiother_rego",
-    "house_insurance", "income_protection", "life_insurance", "pet_insurance", "internet", "phone",
-    "other_maintenance", "rates", "water", "gym", "subscriptions", "kids_activities_netball", "medical2", "private_schooleducation", "kids_excursions", "rent", "debt_repay", "additional_expense1", "additional_expense2", "additional_expense3", "additional_expense4", "additional_expense5",
-    "holidays", "misc", "gifts", "clothes"].flatMap(p => [p, `${p}_frequency`]),
-  ...[1, 2, 3, 4, 5].map(i => `additional_expense${i}_description`),
-  "other_insurance", "pool_maint", "pool_maintenance_frequency", "childcare", "childcare_frequency2", "health_insurance", "health_insurance_frequency2",
-  "food_frequency", "fun_frequency", "fuel_frequency", "home_costs_frequency",
-  "total_monthly_expenses__current_", "monthly_expenses__without_mortgage_",
-  // Other debts & savings (reference only)
-  "total_of_other_debts", "debts_being_consolidated", "total_savings", "oodc_latest_scenario_info", "oodc_additional_notes", "oodc_surplus",
-];
+// Deal properties read by "Fetch from HubSpot" (shared with Check mapping).
+export { DEAL_PROPS };
 
 const BASE_FREQ = new Set(["gas_frequency", "electricity_frequency", "car_insurance_frequency", "car_maintenance_frequency", "car_rego_frequency", "boatjetskiother_rego_frequency", "house_insurance_frequency", "income_protection_frequency", "life_insurance_frequency", "pet_insurance_frequency", "internet_frequency", "phone_frequency", "other_maintenance_frequency", "rates_frequency", "water_frequency", "gym_frequency", "subscriptions_frequency", "kids_activities_netball_frequency", "medical2_frequency", "private_schooleducation_frequency", "childcare_frequency2", "health_insurance_frequency2", "kids_excursions_frequency", "rent_frequency", "debt_repay_frequency", "additional_expense1_frequency", "additional_expense2_frequency", "additional_expense3_frequency", "additional_expense4_frequency", "additional_expense5_frequency", "holidays_frequency", "misc_frequency", "gifts_frequency", "clothes_frequency", "fun_frequency", "home_costs_frequency", "additional_income_1_frequency", "additional_income_2_frequency", "pool_maintenance_frequency", "childcare_frequency", "health_insurance_frequency", "home_insurance_frequency", "motor_vehicle_frequency", "car_cost_frequency", "phone___internet_frequency", "education_cost_frequency", "medical_cost_frequency", "repayment_frequency", "food_frequency", "fuel_frequency", "net_income_1_frequency", "net_income_2_frequency", "net_income_1_other_frequency", "net_income_2_other_frequency"]);
 

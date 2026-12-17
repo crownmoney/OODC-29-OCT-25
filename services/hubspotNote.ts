@@ -178,14 +178,14 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment, r?: 
     sections.push({ title: 'Monthly cashflow', subs: [
       { title: 'Today, with the bank', rows: [
         { label: 'Income (after tax)', value: money(r.income) },
-        { label: 'Living expenses', value: money(-r.livingExpenses) },
+        { label: 'Living expenses', value: money(-r.livingExpensesCalc) },
         ...ipRow(r.ipCashflowBank, 'bank repayments'),
         { label: 'Home loan repayment', value: money(-r.homeLoanRepayment) },
         surRow('Surplus (bank)', r.surplusBank),
       ] },
       { title: 'With Crown Money', rows: [
         { label: 'Income (after tax)', value: money(r.income) },
-        { label: 'Living expenses', value: money(-r.livingExpenses) },
+        { label: 'Living expenses', value: money(-r.livingExpensesCalc) },
         ...ipRow(r.ipCashflowCrown, 'interest only at the Crown rate'),
         { label: 'Home loan repayment', value: money(-r.homeLoanRepayment) },
         surRow('Surplus for debt reduction (Crown)', r.surplusCrown),
