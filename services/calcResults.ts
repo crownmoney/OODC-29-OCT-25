@@ -13,7 +13,9 @@ export interface CalcResults {
   /** Loan still has the calculator's sample figures, so results mean nothing. */
   sampleLoan: boolean;
   income: number;                 // after-tax income, a month (all income lines)
-  livingExpenses: number;         // every expense line incl. car & insurance, a month (no loans)
+  livingExpenses: number;         // every expense line incl. car & insurance, a month (no loans, never the mortgage)
+  /** Expense lines that look like the home loan (e.g. "Mortgage"), left out of livingExpenses. */
+  mortgageLines: string[];
   homeLoanRepayment: number;      // current home loan repayment, a month
   otherDebtRepayments: number;    // other debts' repayments, a month
   otherDebtsTotal: number;        // balance of other debts (all consolidated into the Crown loan)
@@ -53,7 +55,12 @@ const sum12 = (sched: any[] | undefined, key: 'interestPaid' | 'principalPaid') 
 export const buildCalcResults = (s: AppState, calc: any): CalcResults => {
   const l = s.loan;
   const income = (s.incomes || []).reduce((t, i) => t + getMonthlyAmount(i.amount, i.frequency), 0);
-  const livingExpenses = fin(calc?.totalMonthlyLivingExpenses) ?? (s.expenses || []).reduce((t, e) => t + getMonthlyAmount(e.amount, e.frequency), 0);
+  // The home loan repayment is never a living expense. If someone typed it in as
+  // an expense line ("Mortgage", "Home loan"), it's left out of this figure.
+  const isMortgage = (n: string) => /mortgage|home\s*loan|house\s*loan|loan\s*repay/i.test(n || '');
+  const mortgageItems = (s.expenses || []).filter(e => e.amount && !e.managed && isMortgage(e.name));
+  const allLiving = fin(calc?.totalMonthlyLivingExpenses) ?? (s.expenses || []).reduce((t, e) => t + getMonthlyAmount(e.amount, e.frequency), 0);
+  const livingExpenses = allLiving - mortgageItems.reduce((t, e) => t + getMonthlyAmount(e.amount, e.frequency), 0);
   const homeLoanRepayment = getMonthlyAmount(l.repayment, (l.frequency || 'monthly') as Frequency);
   const debts = s.otherDebts || [];
   const otherDebtRepayments = debts.reduce((t, d) => t + getMonthlyAmount(d.repayment, d.frequency), 0);
@@ -93,7 +100,7 @@ export const buildCalcResults = (s: AppState, calc: any): CalcResults => {
   }));
   return {
     sampleLoan: l.amount === SAMPLE_LOAN.amount && l.propertyValue === SAMPLE_LOAN.propertyValue,
-    income, livingExpenses, homeLoanRepayment, otherDebtRepayments, otherDebtsTotal,
+    income, livingExpenses, mortgageLines: mortgageItems.map(e => e.name), homeLoanRepayment, otherDebtRepayments, otherDebtsTotal,
     ipCashflowBank, ipCashflowCrown, placeholderIpCounted,
     totalIncomeBank: income + Math.max(0, ipCashflowBank),
     totalIncomeCrown: income + Math.max(0, ipCashflowCrown),

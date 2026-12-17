@@ -39,6 +39,7 @@ import { useDebounce } from './hooks/useDebounce';
 import Card from './components/common/Card';
 import { categoryFor, isCategory, migrateExpenseCategories } from './services/expenseCategories';
 import { dedupeExpenses } from './services/expenseDedupe';
+import { syncManagedItems } from './services/managedExpenses';
 
 /** Toast text saying which duplicate expense lines were removed when a scenario was loaded. */
 const dedupeNote = (data: AppState) => {
@@ -364,7 +365,7 @@ const sanitizeAppState = (state: AppState): AppState => {
     }
 
     // The same bill under two names or sections (e.g. fetched from HubSpot and pasted again) is counted once.
-    return dedupeExpenses(safeState).state;
+    return syncManagedItems(dedupeExpenses(safeState).state); // car & insurance sections always become expense lines
 };
 
 const FooterTrustSignals = () => (

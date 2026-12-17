@@ -69,8 +69,17 @@ export const writeDealProperties = async (dealId: string, input: unknown) => {
       // HubSpot lists the bad properties in the message as ..."name":"<prop>"...
       const bad = [...err.raw.matchAll(/\\?"name\\?":\\?"([a-z0-9_]+)\\?"/g)].map(m => m[1]).filter(n => n in props);
       if (!bad.length) throw err;
+      console.error("HubSpot rejected deal properties:", err.raw.slice(0, 2000));
       for (const n of bad) {
-        skipped.push({ name: n, reason: /INVALID_OPTION|allowed options/i.test(err.raw) ? `"${props[n]}" isn't one of the dropdown options` : "HubSpot rejected the value" });
+        // HubSpot's own reason for this property, e.g. READ_ONLY_VALUE for a calculation property.
+        const unesc = err.raw.replace(/\\"/g, '"');
+        const entry = unesc.match(new RegExp(`\\{[^{}]*"name":"${n}"[^{}]*\\}`))?.[0] ?? "";
+        const code = entry.match(/"error":"([A-Z_]+)"/)?.[1] ?? "";
+        const msg = entry.match(/"message":"([^"]{1,200})"/)?.[1] ?? "";
+        const reason = code === "INVALID_OPTION" || /allowed options/i.test(entry) ? `"${props[n]}" isn't one of the dropdown options`
+          : code === "READ_ONLY_VALUE" ? "read-only in HubSpot (a calculation property)"
+          : msg || code || "HubSpot rejected the value";
+        skipped.push({ name: n, reason });
         delete props[n];
       }
     }
