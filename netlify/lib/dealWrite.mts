@@ -38,6 +38,7 @@ export const writeDealProperties = async (dealId: string, input: unknown) => {
         const msg = entry.match(/"message":"([^"]{1,200})"/)?.[1] ?? "";
         const reason = code === "INVALID_OPTION" || /allowed options/i.test(entry) ? `"${props[n]}" isn't one of the dropdown options`
           : code === "READ_ONLY_VALUE" ? "read-only in HubSpot (a calculation property)"
+          : code === "PROPERTY_DOESNT_EXIST" || /does ?n[o']t exist/i.test(entry) ? "this property doesn't exist in HubSpot yet"
           : msg || code || "HubSpot rejected the value";
         skipped.push({ name: n, reason });
         delete props[n];
