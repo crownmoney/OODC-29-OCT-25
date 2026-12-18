@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { crownBuffer } from '../services/buffer';
 import { realProperties } from '../services/sampleData';
+import { isMortgageLine } from '../services/budgetChecks';
 import { AppState, LoanDetails, Frequency, AmortizationDataPoint, LoanSummary, FutureChange, InvestmentProperty, LoanFrequency, FutureLumpSum, OtherDebt } from '../types';
 
 const MONTHS_IN_YEAR = 12;
@@ -321,15 +322,18 @@ export const useMortgageCalculations = (appState: AppState) => {
         const bankInvestmentNetCashflow = calculateNetCashflow(investmentProperties, 'bank');
         const crownInvestmentNetCashflow = calculateNetCashflow(investmentProperties, 'crown');
         const baseIncome = (incomes || []).reduce((sum, income) => sum + getMonthlyAmount(income.amount, income.frequency), 0);
-        const baseLivingExpenses = (expenses || []).reduce((sum, expense) => sum + getMonthlyAmount(expense.amount, expense.frequency), 0);
+        // A "Mortgage" expense line is the home loan repayment typed in again: never counted (the repayment comes from the loan).
+        const baseLivingExpenses = (expenses || []).filter(e => !isMortgageLine(e)).reduce((sum, expense) => sum + getMonthlyAmount(expense.amount, expense.frequency), 0);
         const primaryLoanRepayment = getMonthlyAmount(loan.repayment, loan.frequency);
+        // Today the client also pays their other debts; with Crown they're consolidated into the new loan.
+        const otherDebtRepayments = (otherDebts || []).reduce((sum, d) => sum + getMonthlyAmount(d.repayment, d.frequency), 0);
         const bankTotalMonthlyIncome = baseIncome + Math.max(0, bankInvestmentNetCashflow);
-        const bankTotalMonthlyExpenses = baseLivingExpenses + Math.abs(Math.min(0, bankInvestmentNetCashflow)) + primaryLoanRepayment;
+        const bankTotalMonthlyExpenses = baseLivingExpenses + Math.abs(Math.min(0, bankInvestmentNetCashflow)) + primaryLoanRepayment + otherDebtRepayments;
         const bankSurplus = bankTotalMonthlyIncome - bankTotalMonthlyExpenses;
         const crownTotalMonthlyIncome = baseIncome + Math.max(0, crownInvestmentNetCashflow);
         const crownTotalMonthlyExpenses = baseLivingExpenses + Math.abs(Math.min(0, crownInvestmentNetCashflow)) + primaryLoanRepayment;
         const crownSurplus = crownTotalMonthlyIncome - crownTotalMonthlyExpenses;
-        return { investmentPropertiesNetCashflow: bankInvestmentNetCashflow, bankInvestmentNetCashflow, crownInvestmentNetCashflow, totalMonthlyIncome: bankTotalMonthlyIncome, totalMonthlyExpenses: bankTotalMonthlyExpenses, totalMonthlyLivingExpenses: baseLivingExpenses, surplus: bankSurplus, bankSurplus, crownSurplus };
+        return { investmentPropertiesNetCashflow: bankInvestmentNetCashflow, bankInvestmentNetCashflow, crownInvestmentNetCashflow, totalMonthlyIncome: bankTotalMonthlyIncome, totalMonthlyExpenses: bankTotalMonthlyExpenses, totalMonthlyLivingExpenses: baseLivingExpenses, otherDebtRepayments, surplus: bankSurplus, bankSurplus, crownSurplus };
     }, [incomes, expenses, investmentProperties, otherDebts, loan.repayment, loan.frequency, investmentPropertyTaxRate]);
 
     // NEW: Calculate the status quo interest cost for other debts

@@ -1,3 +1,4 @@
+import { isMortgageLine } from './budgetChecks';
 import { AppState, Frequency } from '../types';
 import { DEFAULT_CAR_SETUP, DEFAULT_INSURANCES } from './managedExpenses';
 import { SAMPLE_AGES, SAMPLE_LOAN, isSampleExpense, isSampleIncome, realProperties } from './sampleData';
@@ -117,7 +118,8 @@ export const expenseProps = (name: string | undefined): PropPair | null => EXPEN
 export const expenseSlots = (s: AppState): Map<number, PropPair> => {
   const out = new Map<number, PropPair>();
   const used = new Set<string>();
-  const lines = (s.expenses || []).filter(e => !e.managed);
+  // A "Mortgage" line is the home loan repayment (sent as Monthly Loan Repayments), never an expense.
+  const lines = (s.expenses || []).filter(e => !e.managed && !isMortgageLine(e));
   const custom: typeof lines = [];
   for (const e of lines) {
     const p = expenseProps(e.name);
@@ -307,6 +309,14 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
     const sample = !e.fromHubSpot && isSampleExpense(e.name, e.amount, e.frequency);
     // An empty line (amount left blank) isn't sent, so it can't wipe a real HubSpot figure.
     const blank = !e.amount && !e.fromHubSpot;
+    if (isMortgageLine(e)) {
+      // If it came from an Additional Expense field that nothing else now uses, clear that field so HubSpot doesn't count the mortgage as an expense.
+      const slot = ADDITIONAL_EXPENSES.find(x => x.amount === e.hubspotSlot);
+      const clear = slot && ![...eSlots.values()].some(x => x.amount === slot.amount) ? { [slot.amount]: '', ...(slot.desc ? { [slot.desc]: '' } : {}) } : {};
+      rows.push({ key: `expense:${e.id}`, section: `Expenses · ${e.category}`, label: e.name || 'Expense', value: `${money(e.amount)} ${PER[e.frequency]}`, props: slot && Object.keys(clear).length ? slot : null, write: clear,
+        skip: Object.keys(clear).length ? undefined : 'not sent (home loan repayment)', note: Object.keys(clear).length ? `Looks like the home loan repayment (already sent as Monthly Loan Repayments), so it is not counted as a living expense and ${slot!.amount.replace('additional_expense', 'Additional Expense ')} is cleared in HubSpot.` : 'Looks like the home loan repayment, which is already sent as Monthly Loan Repayments. Not counted as a living expense and not written to any expense field.' });
+      continue;
+    }
     rows.push({ key: `expense:${e.id}`, section: `Expenses · ${e.category}`, label: e.name || 'Expense', value: blank ? 'blank' : `${money(e.amount)} ${PER[e.frequency]}`, props: p, write: {},
       skip: sample ? 'not sent (sample figure)' : blank && p ? 'not sent (blank: HubSpot value kept)' : undefined,
       note: sample ? SAMPLE_NOTE : p ? (p.desc && !expenseProps(e.name) ? `No property of its own, so it uses ${p.amount.replace('additional_expense', 'Additional Expense ')}; the line name goes into its Description.` : undefined) : 'All 5 Additional Expense fields are used, so this goes into "OODC Latest Scenario Info" and the note on the deal.' });

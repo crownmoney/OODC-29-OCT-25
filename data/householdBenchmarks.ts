@@ -1,3 +1,4 @@
+import { isMortgageLine } from '../services/budgetChecks';
 // Household expenses by income.
 // Average monthly expenses exclude interest and other investment loan payments.
 // FFF = Food, Fuel & Fun, per WEEK. All figures are in Australian dollars.
@@ -134,7 +135,7 @@ export const getBenchmarkResult = (
     annualNetIncome,
     annualIncome,
     row,
-    clientMonthlyLiving: expenses.reduce((s, e) => s + toMonthly(e.amount, e.frequency), 0),
+    clientMonthlyLiving: expenses.filter(e => !isMortgageLine(e as any)).reduce((s, e) => s + toMonthly(e.amount, e.frequency), 0),
     clientMonthlyFFF: expenses.filter(e => e.category === 'FFF').reduce((s, e) => s + toMonthly(e.amount, e.frequency), 0),
   };
 };

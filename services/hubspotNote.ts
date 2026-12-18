@@ -181,6 +181,7 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment, r?: 
         { label: 'Living expenses', value: money(-r.livingExpensesCalc) },
         ...ipRow(r.ipCashflowBank, 'bank repayments'),
         { label: 'Home loan repayment', value: money(-r.homeLoanRepayment) },
+        ...(r.otherDebtRepayments ? [{ label: 'Other debt repayments', value: money(-r.otherDebtRepayments) }] : []),
         surRow('Surplus (bank)', r.surplusBank),
       ] },
       { title: 'With Crown Money', rows: [
@@ -191,8 +192,8 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment, r?: 
         surRow('Surplus for debt reduction (Crown)', r.surplusCrown),
         { label: 'Paid into the Crown loan each month', value: money(r.crownMonthlyPayment) },
       ] },
-      ...(r.otherDebtRepayments ? [{ rows: [{ label: 'Other debt repayments today (consolidated into the Crown loan)', value: `${money(r.otherDebtRepayments)} a month`, tone: 'warn' as Tone }] }] : []),
-      ...(r.mortgageLines.length ? [{ title: 'Check', text: `Expense line${r.mortgageLines.length > 1 ? 's' : ''} "${r.mortgageLines.join('", "')}" look${r.mortgageLines.length > 1 ? '' : 's'} like the home loan. Left out of Monthly Expenses (without mortgage) in HubSpot, but still counted in the calculator: remove ${r.mortgageLines.length > 1 ? 'them' : 'it'} from expenses if the home loan repayment is already on the Current Loan tab.` }] : []),
+      ...(r.otherDebtRepayments ? [{ text: `Other debts (${money(r.otherDebtsTotal)}) are consolidated into the Crown loan, so their ${money(r.otherDebtRepayments)} a month repayments stop.` }] : []),
+      ...r.budgetIssues.map(text => ({ title: 'Check', text })),
       ...r.propertyIssues.map(text => ({ title: 'Check', text })),
     ] });
   } else sections.push({ title: 'Monthly cashflow', subs: [{ rows: [

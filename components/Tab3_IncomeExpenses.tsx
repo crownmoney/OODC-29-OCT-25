@@ -18,6 +18,7 @@ import Card from './common/Card';
 import Tooltip from './common/Tooltip';
 import { InfoIcon, CalendarIcon } from './common/IconComponents';
 import { calculateAmortization } from '../hooks/useMortgageCalculations';
+import { budgetIssues } from '../services/budgetChecks';
 
 const formatDateForDisplay = (isoDate: string): string => {
     if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
@@ -1127,6 +1128,9 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
+      {budgetIssues(appState.expenses, appState.otherDebts).map(text => (
+        <div key={text} role="alert" className="lg:col-span-2 p-3 rounded-lg border border-amber-400 bg-amber-50 text-amber-900 text-sm font-semibold dark:bg-amber-900/30 dark:text-amber-100">⚠️ {text}</div>
+      ))}
       {/* Left Column */}
       <div className="space-y-6">
         <Card title="Income (Net)">
