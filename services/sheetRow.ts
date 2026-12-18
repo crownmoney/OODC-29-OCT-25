@@ -39,6 +39,9 @@ export const buildSheetRow = (
   const now = new Date();
 
   // --- Upload
+  // A real date (Sheets date number), shown as DD/MM/YYYY, so the column sorts and filters by date.
+  const [y, m, d] = now.toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }).split('-').map(Number);
+  add('Upload date', (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000);
   add('Uploaded (Sydney time)', now.toLocaleString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'short', timeStyle: 'medium' }));
   add('Uploaded (ISO)', now.toISOString());
   add('Client email', (s.clientEmail || '').trim().toLowerCase());
