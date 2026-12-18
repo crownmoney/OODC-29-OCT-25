@@ -6,6 +6,7 @@ import SliderInput from './common/SliderInput';
 import { InfoIcon, UsersIcon } from './common/IconComponents';
 import Tooltip from './common/Tooltip';
 import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid, Legend, BarChart, Bar, Cell } from 'recharts';
+import { realProperties } from '../services/sampleData';
 
 interface Props {
   appState: AppState;
@@ -72,7 +73,8 @@ const Tab_In2Wealth: React.FC<Props> = ({ appState, setAppState, calculations })
       investmentLoanCalculations
   } = calculations;
   
-  const { people: rawPeople, idealRetirementAge, investmentAmountPercentage, investmentGrowthRate, propertyGrowthRate, investmentProperties } = appState;
+  const { people: rawPeople, idealRetirementAge, investmentAmountPercentage, investmentGrowthRate, propertyGrowthRate } = appState;
+  const investmentProperties = realProperties(appState.investmentProperties);
   const people = (rawPeople && rawPeople.length > 0) ? rawPeople : [{ id: 1, name: 'Person 1', age: 35 }];
   const [selectedPersonId, setSelectedPersonId] = useState<number>(people[0]?.id || 1);
 

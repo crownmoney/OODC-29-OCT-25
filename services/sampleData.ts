@@ -34,4 +34,17 @@ export const isPlaceholderProperty = (p: { address?: string; name?: string; prop
   const empty = !p.loanAmount && !p.rentalIncome;
   return untouchedDefaults || empty;
 };
+/** A property someone named but whose figures are still the old "Add Property" example ($500k value, $400k loan, $500/wk rent). It IS counted, so it must be checked. */
+export const hasExampleFigures = (p: { propertyValue?: number; value?: number; loanAmount?: number; rentalIncome?: number; rentalIncomeFrequency?: string }) =>
+  (p.propertyValue ?? p.value) === 500000 && p.loanAmount === 400000 && p.rentalIncome === 500 && (p.rentalIncomeFrequency ?? 'weekly') === 'weekly';
+
+/** Investment properties that need the consultant's attention before uploading. */
+export const propertyIssues = (list: Parameters<typeof isPlaceholderProperty>[0][] | undefined): string[] =>
+  (list || []).flatMap((p, i) => {
+    const name = `Investment property ${i + 1}${(p.address ?? p.name ?? '').trim() && (p.address ?? p.name ?? '').trim().toLowerCase() !== 'new property' ? ` (${(p.address ?? p.name)!.trim()})` : ''}`;
+    if (isPlaceholderProperty(p)) return [`${name} hasn't been filled in, so it isn't counted. Complete it or remove it.`];
+    if (hasExampleFigures(p as any)) return [`${name} still has the example figures ($500,000 value, $400,000 loan, $500/wk rent) and IS counted. Enter the real figures or remove it.`];
+    return [];
+  });
+
 export const realProperties = <T extends Parameters<typeof isPlaceholderProperty>[0]>(list: T[] | undefined) => (list || []).filter(p => !isPlaceholderProperty(p));

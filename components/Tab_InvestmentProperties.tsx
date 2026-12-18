@@ -8,6 +8,7 @@ import Tooltip from './common/Tooltip';
 import { InfoIcon, CalendarIcon, ArrowPathIcon } from './common/IconComponents';
 import { calculatePIPayment, calculateIOPayment } from '../hooks/useMortgageCalculations';
 import { useDebounce } from '../hooks/useDebounce';
+import { propertyIssues } from '../services/sampleData';
 
 interface Props {
   appState: AppState;
@@ -616,9 +617,11 @@ const Tab_InvestmentProperties: React.FC<Props> = ({ appState, setAppState, calc
     const handleAddProperty = () => {
         const today = new Date().toISOString().split('T')[0];
         
+        // Starts EMPTY: an untouched property adds nothing to any figure (and
+        // isn't counted at all) until a loan or rent is entered.
         const propDefaults = {
-            propertyValue: 500000,
-            loanAmount: 400000,
+            propertyValue: 0,
+            loanAmount: 0,
             offsetBalance: 0,
             loanType: 'IO' as 'P&I' | 'IO',
             interestRate: 6.5,
@@ -626,8 +629,7 @@ const Tab_InvestmentProperties: React.FC<Props> = ({ appState, setAppState, calc
             repaymentFrequency: 'monthly' as Frequency,
         };
         
-        const netLoanAmount = Math.max(0, propDefaults.loanAmount - (propDefaults.offsetBalance || 0));
-        const ioRepayment = calculateIOPayment(netLoanAmount, propDefaults.interestRate, propDefaults.repaymentFrequency);
+        const ioRepayment = 0;
 
         const newProperty: InvestmentProperty = {
             id: Date.now(),
@@ -636,7 +638,7 @@ const Tab_InvestmentProperties: React.FC<Props> = ({ appState, setAppState, calc
             loanStartDate: today,
             repayment: Math.ceil(ioRepayment),
             interestOnlyTerm: 5,
-            rentalIncome: 500,
+            rentalIncome: 0,
             rentalIncomeFrequency: 'weekly',
             isFuture: false,
             purchaseDate: today,
@@ -649,11 +651,11 @@ const Tab_InvestmentProperties: React.FC<Props> = ({ appState, setAppState, calc
                 repaymentFrequency: 'monthly'
             },
             expenses: [
-                { id: 1, name: 'Rates', amount: 500, frequency: 'quarterly' },
-                { id: 2, name: 'Body Corp / Strata', amount: 600, frequency: 'quarterly' },
-                { id: 3, name: 'Insurance', amount: 1200, frequency: 'annually' },
-                { id: 4, name: 'Real Estate Fees', amount: 200, frequency: 'monthly' },
-                { id: 5, name: 'Maintenance Expense', amount: 1000, frequency: 'annually' },
+                { id: 1, name: 'Rates', amount: 0, frequency: 'quarterly' },
+                { id: 2, name: 'Body Corp / Strata', amount: 0, frequency: 'quarterly' },
+                { id: 3, name: 'Insurance', amount: 0, frequency: 'annually' },
+                { id: 4, name: 'Real Estate Fees', amount: 0, frequency: 'monthly' },
+                { id: 5, name: 'Maintenance Expense', amount: 0, frequency: 'annually' },
             ],
         };
         setAppState(prev => ({...prev, investmentProperties: [...prev.investmentProperties, newProperty]}));
@@ -740,7 +742,11 @@ const Tab_InvestmentProperties: React.FC<Props> = ({ appState, setAppState, calc
                 </div>
             </Card>
 
-            {(appState.investmentProperties || []).map(prop => (
+            {(appState.investmentProperties || []).map((prop, i) => (
+                <React.Fragment key={prop.id}>
+                {propertyIssues([prop]).map(t => t.replace('Investment property 1', `Investment property ${i + 1}`)).map(text => (
+                    <div key={text} role="alert" className="p-3 rounded-lg border border-amber-400 bg-amber-50 text-amber-900 text-sm font-semibold dark:bg-amber-900/30 dark:text-amber-100">⚠️ {text}</div>
+                ))}
                 <InvestmentPropertyCard
                     key={prop.id}
                     property={prop}
@@ -750,6 +756,7 @@ const Tab_InvestmentProperties: React.FC<Props> = ({ appState, setAppState, calc
                     displayScenario={investmentCashflowScenario}
                     taxRate={appState.investmentPropertyTaxRate ?? 35}
                 />
+                </React.Fragment>
             ))}
 
             <div className="flex flex-col items-center gap-6">

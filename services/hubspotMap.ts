@@ -406,7 +406,7 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
     detail(g, item, k + 'exp', 'Property expenses', `${money(yearly)} a year`, sug('Expenses (yearly total)'));
   });
   const placeholders = allProps.length - realIps.length;
-  if (placeholders) rows.push({ key: 'ip:placeholder', section: 'Investment properties', group: 'Investment properties', label: 'Blank "New Property"', value: `${placeholders} placeholder${placeholders > 1 ? 's' : ''}`, props: null, write: {}, skip: 'not sent (placeholder)', note: 'Still the untouched "Add Property" starting figures, so it is not uploaded anywhere.' });
+  if (placeholders) rows.push({ key: 'ip:placeholder', section: 'Investment properties', group: 'Investment properties', label: 'Blank "New Property"', value: `${placeholders} placeholder${placeholders > 1 ? 's' : ''}`, props: null, write: {}, skip: 'not sent (placeholder)', note: 'Nothing has been entered for it yet, so it is not counted in any figure and not uploaded.' });
   if (!realIps.length) none('Investment properties', 'Each property (address, value, loan, rate, repayment, rent, expenses) is written as a summary into OODC Additional Notes (oodc_additional_notes).');
 
   // Calculated results (bank vs Crown). These used to be written by the Zapier "OODC Webhook" Zap.

@@ -143,7 +143,7 @@ export const buildSheetRow = (
   add('Investment properties count', ips.length);
   add('IP net cashflow / mth (bank)', r.ipCashflowBank);
   add('IP net cashflow / mth (Crown, IO)', r.ipCashflowCrown);
-  add('IP: blank "New Property" counted', r.placeholderIpCounted ? 'Yes' : 'No');
+  add('IP issues to check', r.propertyIssues.join(' | '));
   add('IP total interest (bank)', calc?.investmentLoanCalculations?.totalBankInterest ?? '');
   add('IP total interest (Crown)', calc?.investmentLoanCalculations?.totalCrownInterest ?? '');
   add('IP years to pay off (bank)', calc?.investmentLoanCalculations?.totalBankTerm ?? '');

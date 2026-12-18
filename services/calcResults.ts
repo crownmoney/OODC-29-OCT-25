@@ -1,7 +1,7 @@
 import { AppState, Frequency } from '../types';
 import { getMonthlyAmount } from '../hooks/useMortgageCalculations';
 import { getBenchmarkResult } from '../data/householdBenchmarks';
-import { SAMPLE_LOAN, realProperties } from './sampleData';
+import { SAMPLE_LOAN, propertyIssues } from './sampleData';
 import { crownBuffer } from './buffer';
 
 // The calculator's RESULTS (not inputs) in one plain object: the monthly
@@ -23,7 +23,8 @@ export interface CalcResults {
   otherDebtsTotal: number;        // balance of other debts (all consolidated into the Crown loan)
   ipCashflowBank: number;         // investment properties' net cashflow, a month (bank repayments)
   ipCashflowCrown: number;        // same, at interest only on the Crown rate
-  placeholderIpCounted: boolean;  // a blank "New Property" is changing the cashflow
+  /** Investment property problems to check (untouched placeholders, example figures). */
+  propertyIssues: string[];
   totalIncomeBank: number;        // income + positive IP cashflow
   totalIncomeCrown: number;
   totalExpensesBank: number;      // living + negative IP cashflow (repayments shown separately)
@@ -71,8 +72,6 @@ export const buildCalcResults = (s: AppState, calc: any): CalcResults => {
   const otherDebtsTotal = debts.reduce((t, d) => t + (d.amount || 0), 0);
   const ipCashflowBank = fin(calc?.bankInvestmentNetCashflow) ?? 0;
   const ipCashflowCrown = fin(calc?.crownInvestmentNetCashflow) ?? 0;
-  const allIps = (s.investmentProperties || []).filter(p => !p.isFuture);
-  const placeholderIpCounted = allIps.length > realProperties(allIps).length && (ipCashflowBank !== 0 || ipCashflowCrown !== 0);
   const surplusBank = fin(calc?.bankSurplus) ?? 0;
   const surplusCrown = fin(calc?.crownSurplus) ?? 0;
 
@@ -105,7 +104,7 @@ export const buildCalcResults = (s: AppState, calc: any): CalcResults => {
   return {
     sampleLoan: l.amount === SAMPLE_LOAN.amount && l.propertyValue === SAMPLE_LOAN.propertyValue,
     income, livingExpenses, mortgageLines: mortgageItems.map(e => e.name), livingExpensesCalc: allLiving, homeLoanRepayment, otherDebtRepayments, otherDebtsTotal,
-    ipCashflowBank, ipCashflowCrown, placeholderIpCounted,
+    ipCashflowBank, ipCashflowCrown, propertyIssues: propertyIssues(s.investmentProperties),
     totalIncomeBank: income + Math.max(0, ipCashflowBank),
     totalIncomeCrown: income + Math.max(0, ipCashflowCrown),
     totalExpensesBank: allLiving + Math.abs(Math.min(0, ipCashflowBank)),

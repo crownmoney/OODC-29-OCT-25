@@ -5,6 +5,7 @@ import { SCALAR_PROPS } from '../services/hubspotMap';
 import React, { useMemo } from 'react';
 import { AppState, AmortizationDataPoint, InvestmentProperty, Frequency } from '../types';
 import Card from './common/Card';
+import { realProperties } from '../services/sampleData';
 
 interface Props {
   appState: AppState;
@@ -49,11 +50,12 @@ const calculatePropertyCashflow = (prop: InvestmentProperty): number => {
 const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, onUploadRecord, uploadStatus }) => {
   const { 
     loan, people, incomes, expenses, clientEmail, clientPhone, 
-    investmentProperties, otherDebts, idealRetirementAge,
+    otherDebts, idealRetirementAge,
     investmentAmountPercentage, payoffStrategy, investmentGrowthRate,
     crownMoneyInterestRate, propertyGrowthRate, futureChanges, futureLumpSums,
     currentLender, allPartiesInAttendance, numberOfKids
   } = appState;
+  const investmentProperties = realProperties(appState.investmentProperties);
   
   const { 
     bankLoanCalculation, crownMoneyLoanCalculation, otherDebtsStatusQuoInterest, 

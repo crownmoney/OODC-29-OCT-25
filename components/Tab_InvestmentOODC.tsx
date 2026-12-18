@@ -5,6 +5,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveCo
 import Tooltip from './common/Tooltip';
 import { InfoIcon, HomeIcon, BriefcaseIcon, CalendarIcon, ArrowPathIcon, TrendingUpIcon, BanknotesIcon, SparklesIcon } from './common/IconComponents';
 import { calculateIOPayment } from '../hooks/useMortgageCalculations';
+import { realProperties } from '../services/sampleData';
 
 interface Props {
   appState: AppState;
@@ -298,7 +299,8 @@ const Tab_InvestmentOODC: React.FC<Props> = ({ appState, setAppState, calculatio
     surplus: livingSurplus,
     getMonthlyAmount
   } = calculations;
-  const { investmentProperties, payoffStrategy, loan } = appState;
+  const { payoffStrategy, loan } = appState;
+  const investmentProperties = realProperties(appState.investmentProperties);
 
   const [selectedAssetId, setSelectedAssetId] = useState<string>('portfolio');
 

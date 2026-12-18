@@ -24,6 +24,7 @@ import Sidebar from './components/Sidebar';
 import { storageService, Scenario } from './services/storageService';
 import { checkSession, login } from './services/api';
 import { buildSheetRow } from './services/sheetRow';
+import { propertyIssues } from './services/sampleData';
 import { buildCalcResults } from './services/calcResults';
 import { buildScenarioInfo } from './services/scenarioInfo';
 import { buildDealWrite, buildMappingNoteRows } from './services/hubspotMap';
@@ -589,6 +590,9 @@ const App: React.FC = () => {
       window.location.reload();
       return;
     }
+    // Investment properties not filled in (or still on the example figures) would give the client wrong numbers.
+    const ipIssues = propertyIssues(appState.investmentProperties);
+    if (ipIssues.length && !window.confirm(`Please check the Investments tab before uploading:\n\n- ${ipIssues.join('\n- ')}\n\nClick OK to upload anyway, or Cancel to go back and fix it.`)) return;
     setUploadPasswordError('');
     setUploadPasswordInput('');
     setIsUploadPasswordModalOpen(true);

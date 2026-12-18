@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { crownBuffer } from '../services/buffer';
+import { realProperties } from '../services/sampleData';
 import { AppState, LoanDetails, Frequency, AmortizationDataPoint, LoanSummary, FutureChange, InvestmentProperty, LoanFrequency, FutureLumpSum, OtherDebt } from '../types';
 
 const MONTHS_IN_YEAR = 12;
@@ -251,7 +252,9 @@ export const calculateAmortization = (
 };
 
 export const useMortgageCalculations = (appState: AppState) => {
-    const { loan, incomes, expenses, otherDebts, investmentProperties, futureChanges, futureLumpSums, investmentAmountPercentage, investmentGrowthRate, idealRetirementAge, propertyGrowthRate, crownMoneyInterestRate, payoffStrategy, people, investmentPropertyTaxRate } = appState;
+    const { loan, incomes, expenses, otherDebts, futureChanges, futureLumpSums, investmentAmountPercentage, investmentGrowthRate, idealRetirementAge, propertyGrowthRate, crownMoneyInterestRate, payoffStrategy, people, investmentPropertyTaxRate } = appState;
+    // An untouched "New Property" (nothing entered yet) is never counted in any figure.
+    const investmentProperties = useMemo(() => realProperties(appState.investmentProperties), [appState.investmentProperties]);
     const youngestPersonAge = useMemo(() => {
         const ages = (people || []).map(p => p?.age ?? 30);
         return ages.length > 0 ? Math.min(...ages) : 30;

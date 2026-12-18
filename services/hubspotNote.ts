@@ -193,7 +193,7 @@ export const buildUploadReport = (s: AppState, calc: any, a: DnqAssessment, r?: 
       ] },
       ...(r.otherDebtRepayments ? [{ rows: [{ label: 'Other debt repayments today (consolidated into the Crown loan)', value: `${money(r.otherDebtRepayments)} a month`, tone: 'warn' as Tone }] }] : []),
       ...(r.mortgageLines.length ? [{ title: 'Check', text: `Expense line${r.mortgageLines.length > 1 ? 's' : ''} "${r.mortgageLines.join('", "')}" look${r.mortgageLines.length > 1 ? '' : 's'} like the home loan. Left out of Monthly Expenses (without mortgage) in HubSpot, but still counted in the calculator: remove ${r.mortgageLines.length > 1 ? 'them' : 'it'} from expenses if the home loan repayment is already on the Current Loan tab.` }] : []),
-      ...(r.placeholderIpCounted ? [{ title: 'Check', text: 'A blank "New Property" on the Investments tab is changing these figures. It is not uploaded anywhere else: fill it in or delete it.' }] : []),
+      ...r.propertyIssues.map(text => ({ title: 'Check', text })),
     ] });
   } else sections.push({ title: 'Monthly cashflow', subs: [{ rows: [
     { label: 'Income', value: money(a.numbers.monthlyIncome) },
