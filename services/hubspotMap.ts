@@ -232,7 +232,7 @@ const NOT_MAPPED = 'No HubSpot property of its own. On upload it goes into "OODC
 
 /** Every calculator field with its HubSpot mapping and the values Upload Record writes. */
 /** HubSpot number field for the monthly surplus (Surplus for Debt Reduction, Strategy). */
-export const SURPLUS_PROP = 'oodc_surplus';
+export const SURPLUS_PROP = 'oodc_surplus_new';
 export interface MapExtras { surplus?: number; /** Calculator results (see services/calcResults.ts); without them no result fields are written. */ results?: CalcResults }
 
 export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
@@ -438,10 +438,20 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
     const d = txt;
     const y = (n: number) => `${Math.floor(n)} yrs ${Math.round((n - Math.floor(n)) * 12)} mths (${yrs(n)})`;
     const B = 'Results · Monthly budget', L = 'Results · Bank vs Crown', A = 'Results · Debt-free ages';
-    res('income', B, 'Monthly net income (after tax)', 'monthly_net_income', R.income, cents, m, 'Every income line, as a monthly amount.');
+    // Michael's OODC input fields: HubSpot works out Monthly Surplus (after repayment), Surplus Needed,
+    // Surplus Coverage % and Surplus Grade from these four. Plain numbers; a missing (0) value is left blank, never sent as 0.
+    const input = (key: string, label: string, prop: string, v: number | null | undefined, note: string) => {
+      if (typeof v === 'number' && isFinite(v) && v > 0) return res(key, B, label, prop, v, cents, m, note);
+      rows.push({ key: `calc:${key}`, section: B, group: g, label, value: 'not entered', props: { amount: prop }, write: {}, skip: 'not sent (missing: left blank, not 0)', note });
+    };
+    input('income', 'Monthly net income (after tax)', 'monthly_net_income', R.income, 'Every income line, as a monthly amount.');
+    input('incomeOodc', 'Monthly Net Income (OODC)', 'monthly_net_income_oodc', R.income, 'Same total monthly net income, for HubSpot\'s surplus grade.');
+    input('livingBackdated', 'Backdated Monthly Expenses (no mortgage)', 'backdated_monthly_expenses_no_mortgage', R.livingExpenses, 'Same as Monthly Expenses (SALES-without mortgage): living expenses, never the mortgage.');
+    input('mortRep', 'OODC Mortgage Repayment (monthly)', 'oodc_mortgage_repayment_monthly', R.homeLoanRepayment, 'Current home loan repayment converted to monthly (other debts not included).');
+    input('loanAmt', 'OODC Loan Amount', 'oodc_loan_amount', s.loan.amount, 'Current home loan balance.');
     res('incomeNow', B, 'Total monthly income (current)', 'total_monthly_after_tax_income__current_', R.totalIncomeBank, cents, m, 'Income plus any positive investment property cashflow (bank repayments).');
     res('incomeCrown', B, 'Total monthly income (after settlement)', 'total_monthly_after_tax_income__after_settlement_', R.totalIncomeCrown, cents, m, 'Same, with investment loans interest only at the Crown rate.');
-    res('living', B, 'Monthly living expenses (no mortgage)', 'monthly_expenses__without_mortgage_', R.livingExpenses, cents, m, `Total Monthly Living Expenses: every expense line incl. car & insurance. Never includes the mortgage or any loan repayment.${R.mortgageLines.length ? ` Left out: ${R.mortgageLines.join(', ')} (looks like the home loan).` : ''}`);
+    input('living', 'Monthly living expenses (no mortgage)', 'monthly_expenses__without_mortgage_', R.livingExpenses, `Total Monthly Living Expenses: every expense line incl. car & insurance. Never includes the mortgage or any loan repayment.${R.mortgageLines.length ? ` Left out: ${R.mortgageLines.join(', ')} (looks like the home loan).` : ''}`);
     res('expNow', B, 'Total monthly expenses (current)', 'total_monthly_expenses__current_', R.totalExpensesBank, cents, m, 'Living expenses plus any investment property shortfall. Loan repayments are separate.');
     res('expCrown', B, 'Total monthly expenses (after settlement)', 'total_monthly_expenses__after_settlement_', R.totalExpensesCrown, cents, m, 'Same, with investment loans interest only at the Crown rate.');
     res('repNow', B, 'Total monthly repayments (current)', 'total_monthly_repayments__current_', R.homeLoanRepayment + R.otherDebtRepayments, cents, m, 'Home loan repayment plus other debt repayments, a month.', 'monthly_repayments__text_');
