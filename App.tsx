@@ -23,6 +23,7 @@ import LoginScreen from './components/LoginScreen';
 import Sidebar from './components/Sidebar';
 import { storageService, Scenario } from './services/storageService';
 import { checkSession, login } from './services/api';
+import { buildSheetRow } from './services/sheetRow';
 import { buildCalcResults } from './services/calcResults';
 import { buildScenarioInfo } from './services/scenarioInfo';
 import { buildDealWrite, buildMappingNoteRows } from './services/hubspotMap';
@@ -547,10 +548,14 @@ const App: React.FC = () => {
       const res = await fetch('/api/hubspot-note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       const data: any = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HubSpot update failed (${res.status})`);
+      // Every upload is also saved as a row in the OODC Google Sheet.
+      const sheetError = await logUploadToSheet(assessment, results, data);
+      const sheetNote = sheetError ? '' : ' Saved to the OODC sheet.';
+      if (sheetError) setTimeout(() => setWarningToast(`HubSpot was updated, but the upload wasn't saved to the OODC Google Sheet. ${sheetError}`), 4500);
       if (data.noteError) setWarningToast(`HubSpot deal fields updated (${data.written}), but the Crown Money note wasn't added. ${data.noteError}`);
       else if (data.scenarioError) setWarningToast(`Note added, but "OODC Latest Scenario Info" wasn't updated. ${data.scenarioError}`);
       else if (data.skipped?.length) setWarningToast(`HubSpot deal${data.dealName ? ` ${data.dealName}` : ''} updated (${data.written} fields), but HubSpot rejected: ${data.skipped.map((x: any) => `${x.name} (${x.reason})`).join(', ')}. See "Check mapping".`);
-      else setInfoToast(`HubSpot deal${data.dealName ? ` ${data.dealName}` : ''} updated: ${data.written} fields, Crown Money note added${data.notesAdded > 1 ? ` (${data.notesAdded} parts)` : ''}`);
+      else setInfoToast(`HubSpot deal${data.dealName ? ` ${data.dealName}` : ''} updated: ${data.written} fields, Crown Money note added${data.notesAdded > 1 ? ` (${data.notesAdded} parts)` : ''}${sheetNote}`);
       return true;
     } catch (error) {
       console.error('HubSpot upload error:', error);
@@ -559,6 +564,19 @@ const App: React.FC = () => {
     }
   };
   
+  /** Appends this upload to the OODC Google Sheet. Returns an error message, or '' when saved. */
+  const logUploadToSheet = async (assessment: ReturnType<typeof assessDnq>, results: ReturnType<typeof buildCalcResults>, hs: any): Promise<string> => {
+    try {
+      const row = buildSheetRow(appState, calculations, results, assessment, { dealId: hs.dealId, dealName: hs.dealName, written: hs.written, skipped: hs.skipped, notesAdded: hs.notesAdded });
+      const res = await fetch('/api/sheet-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ row }) });
+      const data: any = await res.json().catch(() => ({}));
+      return res.ok ? '' : (data.error || `Error ${res.status}`);
+    } catch (err) {
+      console.error('Sheet log error:', err);
+      return err instanceof Error ? err.message.slice(0, 200) : 'Unknown error';
+    }
+  };
+
   const handleOpenUploadModal = async () => {
     if (!appState.clientEmail || appState.clientEmail.trim() === '') {
       alert("Please enter a client email address on the 'Summary' tab before uploading a record.");

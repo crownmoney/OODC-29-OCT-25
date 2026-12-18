@@ -54,13 +54,15 @@ const fin = (n: unknown): number | null => (typeof n === 'number' && isFinite(n)
 const sum12 = (sched: any[] | undefined, key: 'interestPaid' | 'principalPaid') =>
   (sched || []).slice(0, 12).reduce((t, p) => t + (Number(p?.[key]) || 0), 0);
 
+/** An expense line that is really the home loan repayment (e.g. "Mortgage"). */
+export const isMortgageLine = (e: { name: string; managed?: string }) => !e.managed && /mortgage|home\s*loan|house\s*loan|loan\s*repay/i.test(e.name || '');
+
 export const buildCalcResults = (s: AppState, calc: any): CalcResults => {
   const l = s.loan;
   const income = (s.incomes || []).reduce((t, i) => t + getMonthlyAmount(i.amount, i.frequency), 0);
   // The home loan repayment is never a living expense. If someone typed it in as
   // an expense line ("Mortgage", "Home loan"), it's left out of this figure.
-  const isMortgage = (n: string) => /mortgage|home\s*loan|house\s*loan|loan\s*repay/i.test(n || '');
-  const mortgageItems = (s.expenses || []).filter(e => e.amount && !e.managed && isMortgage(e.name));
+  const mortgageItems = (s.expenses || []).filter(e => e.amount && isMortgageLine(e));
   const allLiving = fin(calc?.totalMonthlyLivingExpenses) ?? (s.expenses || []).reduce((t, e) => t + getMonthlyAmount(e.amount, e.frequency), 0);
   const livingExpenses = allLiving - mortgageItems.reduce((t, e) => t + getMonthlyAmount(e.amount, e.frequency), 0);
   const homeLoanRepayment = getMonthlyAmount(l.repayment, (l.frequency || 'monthly') as Frequency);
