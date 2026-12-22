@@ -1,7 +1,7 @@
 // Deal properties Upload Record may write (the server ignores anything else).
 // Must match services/hubspotMap.ts.
 export const WRITABLE_DEAL_PROPS = new Set<string>([
-  "loan_holder__1_age", "loan_holder__2_age", "kids", "current_lender__sales_",
+  "loan_holder__1_age", "loan_holder__2_age", "kids", "kids_under_18", "current_lender__sales_",
   "current_loan_balance", "current_interest_rate", "interest_rate_quoted", "loan_buffer_requested", "monthly_loan_repayments2", "repayment_frequency",
   "offset_account_balance", "security_1_value", "years_left_on_current_loan",
   "net_income__1", "net_income_1_frequency", "net_income__2", "net_income_2_frequency",

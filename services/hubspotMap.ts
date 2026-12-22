@@ -258,8 +258,11 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
   const agesSample = people[0]?.age === SAMPLE_AGES[0] && (people.length < 2 || people[1]?.age === SAMPLE_AGES[1]);
   if (people[0]) scalar('p1age', 'Borrowers', `${people[0].name || 'Person 1'} age`, people[0].age, people[0].age ? String(people[0].age) : null, agesSample);
   if (people[1]) scalar('p2age', 'Borrowers', `${people[1].name || 'Person 2'} age`, people[1].age, people[1].age ? String(people[1].age) : null, agesSample);
-  // Kids: 0 is only sent when HubSpot had a number (so the default 0 doesn't wipe a real one).
-  scalar('kids', 'Household', 'Number of kids', s.numberOfKids ?? 0, (s.numberOfKids ?? 0) > 0 || fetchedVal('kids') !== undefined ? String(s.numberOfKids ?? 0) : null);
+  // Kids under 18 (compulsory before upload): written to both "# Kids" and "# Kids under 18" (dropdowns 0-10).
+  // An unanswered 0 is only sent when HubSpot had a number, so the default 0 doesn't wipe a real one.
+  const kidsN = Math.min(10, Math.max(0, Math.round(s.numberOfKids ?? 0)));
+  scalar('kids', 'Household', 'Number of kids under 18', kidsN, kidsN > 0 || s.kidsConfirmed || fetchedVal('kids') !== undefined ? String(kidsN) : null);
+  { const k = rows[rows.length - 1]; if (Object.keys(k.write).length) { k.write.kids_under_18 = k.write.kids; k.props = { ...k.props!, desc: 'kids_under_18' }; } }
   // HubSpot's value for "Yes- Single" is just "Yes" (its label is "Yes- Single").
   if (s.allPartiesInAttendance) scalar('parties', 'Household', 'All parties in attendance', s.allPartiesInAttendance, s.allPartiesInAttendance === 'Yes- Single' ? 'Yes' : s.allPartiesInAttendance);
   scalar('lender', 'Current loan', 'Current lender', s.currentLender, s.currentLender || null);
@@ -271,7 +274,7 @@ export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
   const off = l.offsetBalance || 0;
   scalar('offset', 'Current loan', 'Offset balance', money(off), off > 0 || fetchedVal('offset') !== undefined ? num(off) : null, off === SAMPLE_LOAN.offsetBalance);
   if (!off && fetchedVal('offset') === undefined) { rows[rows.length - 1].note = "Offset is $0, so HubSpot's offset is left as it is."; rows[rows.length - 1].skip = 'not sent ($0: HubSpot value kept)'; }
-  if (!(s.numberOfKids ?? 0) && fetchedVal('kids') === undefined) { const k = rows.find(r => r.key === 'kids')!; k.skip = "not sent (0: HubSpot value kept)"; k.note = "0 kids is only sent if HubSpot had a number, so a real one isn't wiped."; }
+  if (!(s.numberOfKids ?? 0) && !s.kidsConfirmed && fetchedVal('kids') === undefined) { const k = rows.find(r => r.key === 'kids')!; k.skip = "not sent (0: HubSpot value kept)"; k.note = "0 kids is only sent if HubSpot had a number, so a real one isn't wiped."; }
   scalar('rate', 'Current loan', 'Interest rate', `${l.interestRate}%`, String(l.interestRate), loanSample && l.interestRate === SAMPLE_LOAN.interestRate);
   // Crown Money rate (OODC tab) = the rate quoted in the strategy session. 6.5% is the calculator's starting figure.
   scalar('crownRate', 'Current loan', 'Crown Money interest rate', `${s.crownMoneyInterestRate}%`, s.crownMoneyInterestRate ? String(s.crownMoneyInterestRate) : null, s.crownMoneyInterestRate === SAMPLE_LOAN.interestRate);

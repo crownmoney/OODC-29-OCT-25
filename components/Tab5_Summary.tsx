@@ -180,14 +180,19 @@ const Tab5_Summary: React.FC<Props> = ({ appState, setAppState, calculations, on
                         <span className="hidden print:block text-sm text-black pt-1">{clientPhone || 'N/A'}</span>
                     </div>
                     <div>
-                        <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-color-muted)]">Number of Kids<MapInfo props={SCALAR_PROPS.kids} label="Number of kids" /><FetchedBadge title={fetchedTitle(appState, 'kids', numberOfKids)} /></label>
-                        <input 
-                            type="number" 
-                            value={numberOfKids} 
-                            onChange={e => handleStateChange('numberOfKids', Math.max(0, parseInt(e.target.value, 10) || 0))}
-                            className={inputClasses}
-                            min="0"
-                        />
+                        <label htmlFor="wrap-kids" className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-color-muted)]">Number of kids under 18 <span className="text-red-600" aria-hidden>*</span><MapInfo props={SCALAR_PROPS.kids} label="Number of kids" /><FetchedBadge title={fetchedTitle(appState, 'kids', numberOfKids)} /></label>
+                        <select
+                            id="wrap-kids"
+                            required
+                            aria-invalid={!appState.kidsConfirmed}
+                            value={appState.kidsConfirmed ? String(Math.min(10, numberOfKids)) : ''}
+                            onChange={e => setAppState(s => ({ ...s, numberOfKids: parseInt(e.target.value, 10) || 0, kidsConfirmed: e.target.value !== '' }))}
+                            className={`${inputClasses} ${appState.kidsConfirmed ? '' : 'border-red-500 ring-1 ring-red-500'}`}
+                        >
+                            <option value="">Select (required)</option>
+                            {Array.from({ length: 11 }, (_, i) => <option key={i} value={i}>{i}</option>)}
+                        </select>
+                        {!appState.kidsConfirmed && <p role="alert" className="text-xs text-red-600 mt-1 print:hidden">Required before uploading: choose 0 if they have no kids under 18.</p>}
                         <span className="hidden print:block text-sm text-black pt-1">{numberOfKids}</span>
                     </div>
                     <div>

@@ -244,6 +244,8 @@ export interface AppState {
   payoffStrategy: string;
   currentLender: string;
   numberOfKids: number;
+  /** True once the rep has answered (or fetched) the number of kids under 18. Upload needs it. */
+  kidsConfirmed?: boolean;
   allPartiesInAttendance: string;
   debtRecyclingEnabled: boolean;
   debtRecyclingInvestmentRate: number;

@@ -591,6 +591,12 @@ const App: React.FC = () => {
       window.location.reload();
       return;
     }
+    // Number of kids under 18 is compulsory (DNQ data point; HubSpot's # Kids under 18).
+    if (!appState.kidsConfirmed) {
+      setActiveTab(Tab.Summary);
+      alert('Please choose the number of kids under 18 on the Summary tab (choose 0 if none), then click Upload Record again.');
+      return;
+    }
     // Investment properties not filled in (or still on the example figures) would give the client wrong numbers.
     const ipIssues = [...budgetIssues(appState.expenses, appState.otherDebts), ...propertyIssues(appState.investmentProperties)];
     if (ipIssues.length && !window.confirm(`Please check these before uploading:\n\n- ${ipIssues.join('\n- ')}\n\nClick OK to upload anyway, or Cancel to go back and fix it.`)) return;

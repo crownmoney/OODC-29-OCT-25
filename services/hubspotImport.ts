@@ -91,7 +91,7 @@ export const buildImportItems = (r: HubSpotFetchResult): ImportItem[] => {
   if (phone) items.push({ id: 'phone', group: 'Client', label: 'Phone', value: phone, source: c.mobilephone ? 'contact: mobilephone' : 'contact: phone', apply: s => ({ ...s, clientPhone: phone }) });
   items.push({ id: 'email', group: 'Client', label: 'Email', value: r.email, source: 'contact: email', apply: s => ({ ...s, clientEmail: r.email }) });
   const kids = n(d.kids) ?? n(d.kids_under_18);
-  if (kids !== null) items.push({ id: 'kids', group: 'Client', label: 'Number of kids', value: String(kids), source: d.kids !== undefined ? 'deal: kids' : 'deal: kids_under_18', apply: s => ({ ...s, numberOfKids: kids }) });
+  if (kids !== null) items.push({ id: 'kids', group: 'Client', label: 'Number of kids', value: String(kids), source: d.kids !== undefined ? 'deal: kids' : 'deal: kids_under_18', apply: s => ({ ...s, numberOfKids: kids, kidsConfirmed: true }) });
 
   // --- Current loan -----------------------------------------------------------
   let lender = d.current_lender__sales_;

@@ -84,7 +84,7 @@ const HouseholdBenchmarks: React.FC<Props> = ({ appState, setAppState }) => {
             type="number"
             min="0"
             value={numberOfKids}
-            onChange={e => setAppState(s => ({ ...s, numberOfKids: Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+            onChange={e => setAppState(s => ({ ...s, numberOfKids: Math.max(0, parseInt(e.target.value, 10) || 0), kidsConfirmed: true }))}
             className={inputClasses}
           />
         </div>
