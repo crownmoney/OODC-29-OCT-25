@@ -1199,7 +1199,7 @@ const Tab3_IncomeExpenses: React.FC<Props> = ({ appState, setAppState, calculati
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold normal-case ${info.inFlex ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{info.inFlex ? 'In Flex' : 'Not in Flex'}</span>
                   </h4>
                   {cat === 'FFF' && <BenchmarkHint appState={appState} kind="fff" />}
-                  <div className="text-xs text-[var(--text-color-muted)] mb-2">{info.hint}{cat === 'Recurring Bills' ? '. Car insurance and rego below count here; car maintenance counts in General Expenses.' : ''}</div>
+                  {(info.hint || cat === 'Recurring Bills') && <div className="text-xs text-[var(--text-color-muted)] mb-2">{info.hint}{cat === 'Recurring Bills' ? '. Car insurance and rego below count here; car maintenance counts in General Expenses.' : ''}</div>}
                   <div className="space-y-2">{renderExpenseRows(cat)}</div>
                   <button onClick={() => addListItem(expenses, (l) => setAppState(s => ({...s, expenses: l})), {name: '', amount: 0, category: cat, frequency: info.defaultFreq})} className="mt-2 text-sm text-[var(--title-color)] hover:opacity-80 transition-opacity font-semibold print:hidden">+ {info.add}</button>
                   {cat === 'Recurring Bills' && <CarAndInsurance appState={appState} setAppState={setAppState} />}

@@ -10,7 +10,7 @@ export const CATEGORY_INFO: Record<ExpenseCategory, { title: string; hint: strin
   'Recurring Bills': { title: 'Recurring Bills', hint: 'Utilities, insurances, council rates, school fees, other debt repayments', inFlex: false, defaultFreq: 'monthly', add: 'Add Recurring Bill' },
   'General Expenses': { title: 'General Expenses', hint: 'Clothing, gifts, medical, activities, car or home maintenance, other', inFlex: true, defaultFreq: 'monthly', add: 'Add General Expense' },
   'Holidays': { title: 'Holidays', hint: 'Holidays and travel', inFlex: false, defaultFreq: 'annually', add: 'Add Holiday' },
-  'Buffer': { title: 'Expenses Buffer', hint: 'Money set aside each month for unexpected expenses. Counts as a living expense, so it comes off the surplus (not the buffer added to the Crown loan)', inFlex: false, defaultFreq: 'monthly', add: 'Add Expenses Buffer' },
+  'Buffer': { title: 'Expenses Buffer', hint: '', inFlex: false, defaultFreq: 'monthly', add: 'Add Expenses Buffer' },
 };
 
 export const isCategory = (c: unknown): c is ExpenseCategory => EXPENSE_CATEGORIES.includes(c as ExpenseCategory);
