@@ -235,7 +235,7 @@ const NOT_MAPPED = 'No HubSpot property of its own. On upload it goes into "OODC
 /** Every calculator field with its HubSpot mapping and the values Upload Record writes. */
 /** HubSpot number field for the monthly surplus (Surplus for Debt Reduction, Strategy). */
 export const SURPLUS_PROP = 'oodc_surplus_new';
-/** HubSpot number field for the Buffer section of Income & Expenses (monthly total, not in Flex). */
+/** HubSpot number field (label "OODC Expenses Buffer (monthly)") for the Expenses Buffer section of Income & Expenses (monthly total, not in Flex). */
 export const BUFFER_PROP: PropPair = { amount: 'oodc_buffer_monthly', unit: 'monthly' };
 export interface MapExtras { surplus?: number; /** Calculator results (see services/calcResults.ts); without them no result fields are written. */ results?: CalcResults }
 

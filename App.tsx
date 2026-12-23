@@ -151,7 +151,7 @@ export const initialAppState: AppState = {
     { id: 16, name: 'Subs', amount: 50, category: 'Recurring Bills', frequency: 'monthly' },
     { id: 17, name: 'Rent', amount: 0, category: 'Recurring Bills', frequency: 'weekly' },
     { id: 18, name: 'Kids Activities', amount: 0, category: 'General Expenses', frequency: 'annually' },
-    { id: 20, name: 'Buffer', amount: 0, category: 'Buffer', frequency: 'monthly' },
+    { id: 20, name: 'Expenses Buffer', amount: 0, category: 'Buffer', frequency: 'monthly' },
   ],
   otherDebts: [],
   futureChanges: [],
@@ -295,6 +295,8 @@ const sanitizeAppState = (state: AppState): AppState => {
     // Sanitize Expenses
     safeState.expenses = (safeState.expenses || []).map(exp => ({
         ...exp,
+        // The Buffer section was renamed "Expenses Buffer" (so it isn't confused with the Crown loan buffer).
+        ...(exp.category === 'Buffer' && /^buffer$/i.test((exp.name || '').trim()) ? { name: 'Expenses Buffer' } : {}),
         amount: ensureFinite(exp.amount, 0)
     }));
 
