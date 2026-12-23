@@ -25,7 +25,7 @@ export const WRITABLE_DEAL_PROPS = new Set<string>([
   "additional_expense1_description", "additional_expense2_description", "additional_expense3_description", "additional_expense4_description", "additional_expense5_description",
   "additional_income_1", "additional_income_1_frequency", "additional_income_1_description",
   "additional_income_2", "additional_income_2_frequency", "additional_income_2_description",
-  "oodc_latest_scenario_info", "oodc_additional_notes", "oodc_surplus_new",
+  "oodc_latest_scenario_info", "oodc_additional_notes", "oodc_surplus_new", "oodc_buffer_monthly",
   // Calculated results (were written by the Zapier "OODC Webhook" Zap)
   "monthly_net_income", "monthly_net_income_oodc", "backdated_monthly_expenses_no_mortgage", "oodc_mortgage_repayment_monthly", "oodc_loan_amount",
   "total_monthly_after_tax_income__current_", "total_monthly_after_tax_income__after_settlement_",

@@ -122,6 +122,8 @@ export const expenseSlots = (s: AppState): Map<number, PropPair> => {
   const lines = (s.expenses || []).filter(e => !e.managed && !isMortgageLine(e));
   const custom: typeof lines = [];
   for (const e of lines) {
+    // Buffer section lines all go to OODC Buffer (monthly), added together as a monthly figure.
+    if (e.category === 'Buffer') { if (e.amount || e.fromHubSpot) out.set(e.id, BUFFER_PROP); continue; }
     const p = expenseProps(e.name);
     if (p) { out.set(e.id, p); continue; }
     if (!e.fromHubSpot && (!e.amount || isSampleExpense(e.name, e.amount, e.frequency))) continue;
@@ -233,6 +235,8 @@ const NOT_MAPPED = 'No HubSpot property of its own. On upload it goes into "OODC
 /** Every calculator field with its HubSpot mapping and the values Upload Record writes. */
 /** HubSpot number field for the monthly surplus (Surplus for Debt Reduction, Strategy). */
 export const SURPLUS_PROP = 'oodc_surplus_new';
+/** HubSpot number field for the Buffer section of Income & Expenses (monthly total, not in Flex). */
+export const BUFFER_PROP: PropPair = { amount: 'oodc_buffer_monthly', unit: 'monthly' };
 export interface MapExtras { surplus?: number; /** Calculator results (see services/calcResults.ts); without them no result fields are written. */ results?: CalcResults }
 
 export const buildMapRows = (s: AppState, extras: MapExtras = {}): MapRow[] => {
