@@ -151,6 +151,7 @@ export const initialAppState: AppState = {
     { id: 16, name: 'Subs', amount: 50, category: 'Recurring Bills', frequency: 'monthly' },
     { id: 17, name: 'Rent', amount: 0, category: 'Recurring Bills', frequency: 'weekly' },
     { id: 18, name: 'Kids Activities', amount: 0, category: 'General Expenses', frequency: 'annually' },
+    { id: 20, name: 'Buffer', amount: 0, category: 'Buffer', frequency: 'monthly' },
   ],
   otherDebts: [],
   futureChanges: [],

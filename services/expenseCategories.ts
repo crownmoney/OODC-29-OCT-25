@@ -1,8 +1,8 @@
 import { ExpenseItem } from '../types';
 
-// The four expense sections. General Expenses are the ones covered by the
+// The expense sections (Buffer last, in its own section). General Expenses are the ones covered by the
 // client's FLEX after settlement; everything else is not.
-export const EXPENSE_CATEGORIES = ['FFF', 'Recurring Bills', 'General Expenses', 'Holidays'] as const;
+export const EXPENSE_CATEGORIES = ['FFF', 'Recurring Bills', 'General Expenses', 'Holidays', 'Buffer'] as const;
 export type ExpenseCategory = typeof EXPENSE_CATEGORIES[number];
 
 export const CATEGORY_INFO: Record<ExpenseCategory, { title: string; hint: string; inFlex: boolean; defaultFreq: ExpenseItem['frequency']; add: string }> = {
@@ -10,6 +10,7 @@ export const CATEGORY_INFO: Record<ExpenseCategory, { title: string; hint: strin
   'Recurring Bills': { title: 'Recurring Bills', hint: 'Utilities, insurances, council rates, school fees, other debt repayments', inFlex: false, defaultFreq: 'monthly', add: 'Add Recurring Bill' },
   'General Expenses': { title: 'General Expenses', hint: 'Clothing, gifts, medical, activities, car or home maintenance, other', inFlex: true, defaultFreq: 'monthly', add: 'Add General Expense' },
   'Holidays': { title: 'Holidays', hint: 'Holidays and travel', inFlex: false, defaultFreq: 'annually', add: 'Add Holiday' },
+  'Buffer': { title: 'Buffer', hint: 'Money set aside for the unexpected. Counts as a living expense, so it comes off the surplus', inFlex: false, defaultFreq: 'monthly', add: 'Add Buffer' },
 };
 
 export const isCategory = (c: unknown): c is ExpenseCategory => EXPENSE_CATEGORIES.includes(c as ExpenseCategory);
@@ -19,6 +20,7 @@ const norm = (s: string | undefined) => (s || '').toLowerCase().replace(/\*+/g, 
 // Name rules, checked in order. Anything not listed keeps its old section's
 // equivalent (Hard -> Recurring Bills, Soft/Other -> General Expenses).
 const RULES: [RegExp, ExpenseCategory][] = [
+  [/\bbuffer\b|contingenc/, 'Buffer'],
   [/holiday|vacation|travel|getaway/, 'Holidays'],
   [/^(food|groceries|fuel|petrol|fun|dining|eating out|takeaway|entertainment)\b/, 'FFF'],
   [/maint|repair|servic|clothes|clothing|shoes|gift|present|christmas|birthday|medical|doctor|dental|dentist|pharma|chemist|physio|optical|activit|sport|netball|excursion|hobb|hair|beauty|pet (food|care|vet)|^vet|^misc|sundr|donation|tithe/, 'General Expenses'],
