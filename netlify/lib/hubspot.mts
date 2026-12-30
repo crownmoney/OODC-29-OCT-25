@@ -106,9 +106,12 @@ export const listDeals = async (contactId: string, email: string): Promise<DealS
     .sort((a: DealSummary, b: DealSummary) => new Date(b.created).getTime() - new Date(a.created).getTime());
 };
 
-/** Newest open deal (else newest deal) from a list. */
+/** Pre-Credit Pipeline deals hold the PandaDoc fields, so an open one there wins over a newer sales deal. */
+const isPreCredit = (d: DealSummary) => /pre-?credit/i.test(d.pipeline);
+
+/** Open Pre-Credit deal, else newest open deal (else newest deal) from a list. */
 export const defaultDeal = (deals: DealSummary[]) =>
-  deals.find(d => d.linked && !d.closed) ?? deals.find(d => !d.closed) ?? deals.find(d => d.linked) ?? deals[0] ?? null;
+  deals.find(d => d.linked && !d.closed && isPreCredit(d)) ?? deals.find(d => d.linked && !d.closed) ?? deals.find(d => !d.closed) ?? deals.find(d => d.linked) ?? deals[0] ?? null;
 
 /** Reads specific properties of one record. */
 export const readProperties = async (objectType: string, id: string, properties: string[]) => {

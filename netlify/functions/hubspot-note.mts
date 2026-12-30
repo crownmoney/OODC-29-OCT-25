@@ -149,7 +149,7 @@ export default async (req: Request) => {
         }
       }
     }
-    return Response.json({ ok: true, dryRun, dealId: deal.id, dealName: deal.name, scenarioSaved, scenarioError, written: written.length, skipped, notesAdded, noteError });
+    return Response.json({ ok: true, dryRun, dealId: deal.id, dealName: deal.name, dealPipeline: deal.pipeline, openDeals: deals.filter(d => !d.closed).length, scenarioSaved, scenarioError, written: written.length, skipped, notesAdded, noteError });
   } catch (error) {
     const msg = error instanceof HubSpotError ? error.message : "Couldn't reach HubSpot.";
     console.error("HubSpot note failed:", error);

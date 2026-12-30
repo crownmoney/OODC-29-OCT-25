@@ -557,6 +557,8 @@ const App: React.FC = () => {
       const sheetError = await logUploadToSheet(assessment, results, data);
       const sheetNote = sheetError ? '' : ' Saved to the OODC sheet.';
       if (sheetError) setTimeout(() => setWarningToast(`HubSpot was updated, but the upload wasn't saved to the OODC Google Sheet. ${sheetError}`), 4500);
+      // More than one open deal and the rep didn't choose one: say which deal got the data.
+      if (!dealId && data.openDeals > 1) setTimeout(() => setWarningToast(`This client has ${data.openDeals} open deals. The upload went to "${data.dealName}"${data.dealPipeline ? ` (${data.dealPipeline})` : ''}. If that's the wrong deal, use "Fetch from HubSpot", choose the deal, then click Upload Record again.`), sheetError ? 9000 : 4500);
       if (data.noteError) setWarningToast(`HubSpot deal fields updated (${data.written}), but the Crown Money note wasn't added. ${data.noteError}`);
       else if (data.scenarioError) setWarningToast(`Note added, but "OODC Latest Scenario Info" wasn't updated. ${data.scenarioError}`);
       else if (data.skipped?.length) setWarningToast(`HubSpot deal${data.dealName ? ` ${data.dealName}` : ''} updated (${data.written} fields), but HubSpot rejected: ${data.skipped.map((x: any) => `${x.name} (${x.reason})`).join(', ')}. See "Check mapping".`);
